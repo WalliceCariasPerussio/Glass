@@ -69,16 +69,21 @@ export function limitar(p, e, reg, folga = 0) {
   return { x: eixo(p.x, reg.l, reg.r, e.ex, e.ex, (reg.l + reg.r) / 2), y: eixo(p.y, reg.b, reg.t, e.bot, e.top, (reg.b + reg.t) / 2 + (e.bot - e.top) / 2) };
 }
 
-// Ao ligar: lugar ao lado do centro (no lado em que a janela já está; direita se estiver no meio), no meio da altura.
-// O tamanho guardado não muda; se não couber ao lado, a janela aparece menor (escala visual s). Sobra uma zona morta
-// até a borda de fora (e um pouco em cima e embaixo): microgiros não encostam no limite rígido, nada treme.
+// Ao ligar: lugar fora do centro, no meio da altura ao lado (no lado em que a janela já está; direita se estiver no
+// meio) ou embaixo do centro, o que deixar a janela maior (celular em pé, ~30° de largura: embaixo). O tamanho
+// guardado não muda; se não couber, a janela aparece menor (escala visual s). Sobra uma zona morta até as bordas:
+// microgiros não encostam no limite rígido, nada treme.
 export function lugarPadrao(reg, tam, atual = { x: 0 }) {
-  const lado = atual.x < -G(1) ? -1 : 1, C = SEGUIR.CENTRO, V = SEGUIR.ZONA / 2;
-  // campo estreito (celular em pé, ~30°): sem a folga de fora, senão a janela ficaria minúscula
-  const Z = (reg.r - reg.l) / 2 - C - 2 * SEGUIR.MARGEM > 3 * SEGUIR.ZONA ? SEGUIR.ZONA : 0;
-  const [x0, x1] = lado > 0 ? [C, reg.r - Z] : [reg.l + Z, -C];
-  const s = escalaQueCabe(tam, x0, x1, reg.b + V, reg.t - V), e = extensao(tam, s);
-  return { ...limitar({ x: (x0 + x1) / 2, y: (reg.b + reg.t) / 2 + (e.bot - e.top) / 2 }, e, reg), s };
+  const lado = atual.x < -G(1) ? -1 : 1, C = SEGUIR.CENTRO, Z = SEGUIR.ZONA, V = SEGUIR.ZONA / 2;
+  const opcoes = [
+    // ao lado: [centro + C, borda − Z] × altura toda
+    { x0: lado > 0 ? C : reg.l + Z, x1: lado > 0 ? reg.r - Z : -C, y0: reg.b + V, y1: reg.t - V },
+    // embaixo: largura toda (com a zona dos dois lados) × [embaixo, centro − C]
+    { x0: reg.l + Z, x1: reg.r - Z, y0: reg.b + V, y1: -C, embaixo: true },
+  ].map((o) => ({ ...o, s: escalaQueCabe(tam, o.x0, o.x1, o.y0, o.y1) }));
+  const o = opcoes[1].s > opcoes[0].s * 1.15 ? opcoes[1] : opcoes[0], e = extensao(tam, o.s);
+  const y = o.embaixo ? o.y1 - SEGUIR.MARGEM - e.top : (o.y0 + o.y1) / 2 + (e.bot - e.top) / 2;
+  return { ...limitar({ x: (o.x0 + o.x1) / 2, y }, e, reg), s: o.s };
 }
 
 // Um quadro. seg = { x, y, s, indo } (lugar preferido na vista); cur = onde a janela está agora (na cabeça).

@@ -363,11 +363,11 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     marcar(); salvar();
     aoAcao('seguir', { ligado: !!j.seguir, nome: j.nome ?? j.app.nome });
   }
-  // presa ao cômodo (folha de referência à vista ou com a última posição dela): guarda onde a janela está em relação à folha
+  // presa ao cômodo (folha de referência à vista ou com a última posição dela): guarda onde a janela está em relação à
+  // folha. Sem a folha (desligada ou ainda não vista), a janela mexida perde o lugar antigo e ganha um quando ela aparecer.
   function ancorar(j) {
     if (j.seguir || !api.sala) return;
-    const a = api.sala.daCena(j.alvo);
-    if (a) j.sala = a;
+    j.sala = api.sala.daCena(j.alvo);
   }
 
   // ----- dock do headset: apps locais + "trazer à frente"; segue o rumo da cabeça com folga -----
@@ -407,7 +407,8 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
       const m = dockHits.find((x) => x.userData.item === h.item);
       dock.localToWorld(vPos.set(m.position.x, 0.08, 0.01));
     } else { // janela: do lado de fora, na altura do ponto focado; do lado de dentro da vista
-      const j = h.j, w = j.v.w, alt = w * j.aspecto, y = h.parte === 'barra' ? -alt / 2 - 0.028 : MathUtils.clamp((h.uv.y - 0.5) * alt, -alt / 2, alt / 2);
+      const j = h.j, w = j.v.w, alt = w * j.aspecto, naBarra = ['barra', 'fechar', 'cinema', 'seguir'].includes(h.parte); // linha de baixo
+      const y = naBarra ? -alt / 2 - 0.028 : MathUtils.clamp((h.uv.y - 0.5) * alt, -alt / 2, alt / 2);
       const lado = difAng(j.v.yaw, yawCabeca) < -G(20) ? -1 : 1;
       j.grupo.localToWorld(vPos.set(lado * (w / 2 + 0.08), y, 0.01));
     }
@@ -616,14 +617,15 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
         if (!repetido) clicar(c);
       }
     }
-    if (c.j) { ancorar(c.j); salvar(); }
+    if (c.j) { if (c.parte === 'barra') ancorar(c.j); salvar(); }
     return true;
   }
 
   // novo lugar na vista de uma janela que acompanha (dentro da vista, com a margem)
   function fixarLugar(j, rel) {
     const s = Math.min(j.seguir.s, escalaQueCabe(tamanho(j), regiao().l, regiao().r, regiao().b, regiao().t));
-    Object.assign(j.seguir, limitar(rel, extensao(tamanho(j), s), regiao(), SEGUIR.ZONA), { indo: false }); // folga: microgiros não encostam no limite
+    // folga: microgiros não encostam no limite; indo: termina de chegar lá mesmo se o arraste foi mais rápido que os quadros
+    Object.assign(j.seguir, limitar(rel, extensao(tamanho(j), s), regiao(), SEGUIR.ZONA), { indo: true });
   }
   // lugar na vista durante o arraste: início + quanto o ponteiro andou na vista (+ o giro, com a mira da cabeça)
   function relArraste(m, dir) {

@@ -22,10 +22,10 @@ const folga = (page, app) => page.evaluate((a) => {
   const ex = Math.atan(w / 2 / d) * R, top = Math.atan(h / 2 / d) * R, bot = Math.atan((h / 2 + 0.048 * j.s) / d) * R;
   return Math.min(v.x - ex - r.l * R, r.r * R - v.x - ex, v.y - bot - r.b * R, r.t * R - v.y - top);
 }, app);
-// o centro da vista (mira) livre: a borda de dentro da janela fica a pelo menos 2,5° do meio
+// o centro da vista (mira) livre: a borda de dentro da janela (ao lado ou em cima, se estiver embaixo) a ≥ 2,5° do meio
 const centroLivre = (page, app) => page.evaluate((a) => {
-  const j = glass.os.janelas.find((x) => x.appId === a), v = glass.os.naVista(j);
-  return Math.abs(v.x) - (Math.atan((j.v.w * j.s) / 2 / j.v.dist) * 180) / Math.PI;
+  const j = glass.os.janelas.find((x) => x.appId === a), v = glass.os.naVista(j), R = 180 / Math.PI, w = j.v.w * j.s;
+  return Math.max(Math.abs(v.x) - Math.atan(w / 2 / j.v.dist) * R, -v.y - Math.atan((w * j.aspecto) / 2 / j.v.dist) * R);
 }, app);
 const tocar = async (page, isMobile, [x, y]) => (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 async function abrir(page) {
@@ -40,6 +40,14 @@ async function abrir(page) {
   return erros;
 }
 const perto = (a, b, tol) => expect(Math.abs(a - b), `${a} ≈ ${b}`).toBeLessThan(tol);
+// espera a janela que acompanha chegar ao lugar (com vários testes em paralelo os quadros ficam lentos)
+async function assentar(page, app, ms = 400) {
+  await page.waitForTimeout(ms);
+  await expect.poll(() => page.evaluate((a) => {
+    const j = glass.os.janelas.find((x) => x.appId === a);
+    return !j.seguir || (!j.seguir.indo && Math.abs(j.s - (j.seguir.sv ?? j.seguir.s)) < 0.005);
+  }, app), { timeout: 15_000 }).toBe(true);
+}
 
 test('uma janela acompanha e a outra fica fixa; depois inverte; giro brusco, ±180° e reabrir', async ({ page, isMobile }) => {
   const erros = await abrir(page);
@@ -50,7 +58,7 @@ test('uma janela acompanha e a outra fica fixa; depois inverte; giro brusco, ±1
   await tocar(page, isMobile, await ponto(page, 'relogio', 'seguirHit'));
   await expect.poll(() => est(page, 'relogio').then((j) => j.modo)).toBe('acompanhar');
   await expect(page.locator('#toast')).toContainText('acompanhando');
-  await page.waitForTimeout(1500);
+  await assentar(page, 'relogio');
   expect(await folga(page, 'relogio')).toBeGreaterThan(1.5); // inteira à vista, com margem
   expect(await centroLivre(page, 'relogio')).toBeGreaterThan(2.5); // não tapa o centro
   const lugar = await naVista(page, 'relogio');
@@ -58,7 +66,7 @@ test('uma janela acompanha e a outra fica fixa; depois inverte; giro brusco, ±1
 
   // gira 40°: B fica no mundo, A vem junto e volta ao mesmo lugar da vista
   await sensor(page, 40);
-  await page.waitForTimeout(1500);
+  await assentar(page, 'relogio');
   perto((await est(page, 'sistema')).yaw, B0.yaw, 0.2);
   const v40 = await naVista(page, 'relogio');
   perto(v40.x, lugar.x, 1); perto(v40.y, lugar.y, 1);
@@ -75,7 +83,7 @@ test('uma janela acompanha e a outra fica fixa; depois inverte; giro brusco, ±1
   expect(await folga(page, 'relogio')).toBeGreaterThan(1.5);
   // passar por ±180° (170° → −170°): sem dar a volta inteira (rumo no mundo sempre perto da cabeça), sempre à vista
   await sensor(page, 170);
-  await page.waitForTimeout(1500);
+  await assentar(page, 'relogio');
   const antes = await naVista(page, 'relogio');
   await sensor(page, 190);
   for (let i = 0; i < 8; i++) {
@@ -84,13 +92,13 @@ test('uma janela acompanha e a outra fica fixa; depois inverte; giro brusco, ±1
     const d = await page.evaluate(() => { const j = glass.os.janelas.find((x) => x.appId === 'relogio'), d = j.v.yaw - glass.os.yawCabeca; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI; });
     expect(d).toBeLessThan(60);
   }
-  await page.waitForTimeout(1200);
+  await assentar(page, 'relogio');
   const depois = await naVista(page, 'relogio');
   perto(depois.x, antes.x, 1); perto(depois.y, antes.y, 1);
 
   // inverter: A volta a fixa (exatamente para onde estava), B passa a acompanhar
   await sensor(page, 0);
-  await page.waitForTimeout(1500);
+  await assentar(page, 'relogio');
   await tocar(page, isMobile, await ponto(page, 'relogio', 'seguirHit'));
   await expect.poll(() => est(page, 'relogio').then((j) => j.modo)).toBe('fixa');
   await expect(page.locator('#toast')).toContainText('fixa');
@@ -102,7 +110,7 @@ test('uma janela acompanha e a outra fica fixa; depois inverte; giro brusco, ±1
   await tocar(page, isMobile, await ponto(page, 'sistema', 'seguirHit'));
   await expect.poll(() => est(page, 'sistema').then((j) => j.modo)).toBe('acompanhar');
   await sensor(page, -50);
-  await page.waitForTimeout(1500);
+  await assentar(page, 'sistema');
   perto((await est(page, 'relogio')).yaw, A0.yaw, 0.1); // A agora fica no mundo
   expect(await folga(page, 'sistema')).toBeGreaterThan(1.5); // B veio junto
   expect(await centroLivre(page, 'sistema')).toBeGreaterThan(2.5);
@@ -113,7 +121,7 @@ test('uma janela acompanha e a outra fica fixa; depois inverte; giro brusco, ±1
   await page.evaluate(() => { document.querySelector('#start').hidden = true; glass.ligarSensores(); });
   await expect.poll(async () => { await sensor(page, 0); return page.locator('#c-dof').textContent(); }).toBe('3DoF');
   await expect.poll(() => estado(page).then((e) => e.map((j) => j.modo))).toEqual(['fixa', 'acompanhar']);
-  await page.waitForTimeout(1500);
+  await assentar(page, 'sistema');
   expect(await folga(page, 'sistema')).toBeGreaterThan(1.5);
   await page.evaluate(() => glass.os.alternarSeguir(glass.os.janelas.find((j) => j.appId === 'sistema')));
   await page.waitForTimeout(800);
@@ -125,22 +133,23 @@ test('uma janela acompanha e a outra fica fixa; depois inverte; giro brusco, ±1
 test('acompanhando: arrastar muda o lugar na vista, cantos ampliam, cinema, recentralizar, headset e menu da palma', async ({ page }) => {
   const erros = await abrir(page);
   await page.evaluate(() => glass.os.alternarSeguir(glass.os.janelas.find((j) => j.appId === 'relogio')));
-  await page.waitForTimeout(1500);
+  await assentar(page, 'relogio');
   const v0 = await naVista(page, 'relogio');
-  // arrastar a barra para a esquerda (toque/mouse): o lugar na vista muda e fica
+  // arrastar a barra em direção ao centro (toque/mouse; ao lado: na horizontal; embaixo: para cima): o lugar muda e fica
   const [bx, by] = await ponto(page, 'relogio', 'barraHit'), vp = page.viewportSize();
+  const dx = Math.abs(v0.x) > 1 ? -Math.sign(v0.x) * vp.width * 0.12 : 0, dy = Math.abs(v0.x) > 1 ? 0 : -vp.height * 0.08;
   await page.mouse.move(bx, by); await page.mouse.down();
-  for (let i = 1; i <= 10; i++) await page.mouse.move(bx - (vp.width * 0.12 * i) / 10, by);
+  for (let i = 1; i <= 10; i++) await page.mouse.move(bx + (dx * i) / 10, by + (dy * i) / 10);
   await page.mouse.up();
-  await page.waitForTimeout(800);
+  await assentar(page, 'relogio');
   const v1 = await naVista(page, 'relogio');
-  expect(v1.x).toBeLessThan(v0.x - 2);
+  expect(Math.hypot(v1.x, v1.y)).toBeLessThan(Math.hypot(v0.x, v0.y) - 2);
   await sensor(page, 30);
-  await page.waitForTimeout(1500);
+  await assentar(page, 'relogio');
   const v2 = await naVista(page, 'relogio');
   perto(v2.x, v1.x, 1); perto(v2.y, v1.y, 1); // o lugar novo vale depois de girar
   await sensor(page, 0);
-  await page.waitForTimeout(1500);
+  await assentar(page, 'relogio');
 
   // canto: amplia (o tamanho guardado cresce; o desenho continua inteiro na vista). A que acompanha fica à frente das
   // fixas: o canto dela ganha mesmo quando encosta numa fixa.
@@ -153,7 +162,7 @@ test('acompanhando: arrastar muda o lugar na vista, cantos ampliam, cinema, rece
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(cx - 5 * i, cy + 5 * i);
   await page.mouse.up();
-  await page.waitForTimeout(1500);
+  await assentar(page, 'relogio');
   expect((await est(page, 'relogio')).w).toBeGreaterThan(w0 * 1.03);
   expect(await folga(page, 'relogio')).toBeGreaterThan(1.5);
 
@@ -162,24 +171,24 @@ test('acompanhando: arrastar muda o lugar na vista, cantos ampliam, cinema, rece
   await page.waitForTimeout(600);
   expect((await estado(page)).filter((j) => j.visivel).map((j) => j.app)).toEqual(['relogio']);
   await page.evaluate(() => glass.os.sairCinema());
-  await page.waitForTimeout(1500);
+  await assentar(page, 'relogio');
   expect((await est(page, 'relogio')).modo).toBe('acompanhar');
   expect(await folga(page, 'relogio')).toBeGreaterThan(1.5);
 
   // recentralizar: as fixas vêm para a frente; a que acompanha fica no lugar dela na vista
   await sensor(page, 70);
-  await page.waitForTimeout(1500);
+  await assentar(page, 'relogio');
   const vAntes = await naVista(page, 'relogio');
   await page.evaluate(() => glass.actions.reset());
   await sensor(page, 70);
-  await page.waitForTimeout(1500);
+  await assentar(page, 'relogio');
   perto((await est(page, 'sistema')).yaw, 0, 3); // a fixa veio para a frente nova (yaw 0)
   const vDepois = await naVista(page, 'relogio');
   perto(vDepois.x, vAntes.x, 1); perto(vDepois.y, vAntes.y, 1);
 
   // headset: o campo é a interseção dos dois olhos (menor); a janela inteira continua dentro, com margem
   await page.click('#dock [data-act="stereo"]');
-  await page.waitForTimeout(1800);
+  await assentar(page, 'relogio', 800);
   expect(await folga(page, 'relogio')).toBeGreaterThan(1.5);
   expect(await page.evaluate(() => { const r = glass.os.info.vista; return (r.r - r.l) * 180 / Math.PI; })).toBeLessThan(60);
   // menu da palma: abre à frente, escolher um app fecha o menu e abre o app onde se olha; a que acompanha não atrapalha
@@ -308,6 +317,15 @@ test('referência do cômodo: procura, presa, chegar perto move as telas, fora d
   await ate('Cômodo ✓');
   for (let i = 0; i < 20; i++) await passo();
   perto(await distJanela(page, 'relogio'), d0, 0.06);
+
+  // a folha para imprimir (public/referencia/folha-a4.svg) é a mesma que o detector procura
+  const achou = await page.evaluate(async () => {
+    const im = new Image(); im.src = '/referencia/folha-a4.svg'; await im.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }), x = c.getContext('2d');
+    x.fillStyle = '#888'; x.fillRect(0, 0, 1280, 720); x.drawImage(im, 390, 5, 500, 707);
+    return glass.observarSala(performance.now(), c, true)?.med.dist ?? 0;
+  });
+  expect(achou).toBeGreaterThan(0.1);
 
   // desligar: chip some, telas continuam onde estão
   await page.evaluate(() => glass.actions.sala());

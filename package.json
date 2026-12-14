@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "vite build && vite preview",
-    "test": "node --test tests/unit.test.js tests/controle.test.js tests/os.test.js tests/diagnostico.test.js tests/permanencia.test.js tests/calibracao.test.js tests/duas-etapas.test.js tests/perfis.test.js tests/palma.test.js",
+    "test": "node --test tests/unit.test.js tests/controle.test.js tests/os.test.js tests/diagnostico.test.js tests/permanencia.test.js tests/calibracao.test.js tests/duas-etapas.test.js tests/perfis.test.js tests/palma.test.js tests/acompanhar.test.js tests/sala.test.js",
     "test:e2e": "playwright test",
     "motor": "node scripts/motor.mjs",
     "verificar": "node scripts/verificar.mjs",

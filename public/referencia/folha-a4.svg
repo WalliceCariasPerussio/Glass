@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
+<rect width="210" height="297" fill="#fff"/>
+<text x="105" y="22" font-size="6" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif">Glass · referência do cômodo (ID 100)</text>
+<rect x="35" y="40" width="140" height="140" fill="#000"/><rect x="52.5" y="57.5" width="17.5" height="17.5" fill="#fff"/><rect x="122.5" y="57.5" width="17.5" height="17.5" fill="#fff"/><rect x="140" y="57.5" width="17.5" height="17.5" fill="#fff"/><rect x="52.5" y="75" width="17.5" height="17.5" fill="#fff"/><rect x="87.5" y="75" width="17.5" height="17.5" fill="#fff"/><rect x="122.5" y="92.5" width="17.5" height="17.5" fill="#fff"/><rect x="140" y="92.5" width="17.5" height="17.5" fill="#fff"/><rect x="70" y="110" width="17.5" height="17.5" fill="#fff"/><rect x="87.5" y="110" width="17.5" height="17.5" fill="#fff"/><rect x="140" y="110" width="17.5" height="17.5" fill="#fff"/><rect x="52.5" y="127.5" width="17.5" height="17.5" fill="#fff"/><rect x="70" y="127.5" width="17.5" height="17.5" fill="#fff"/><rect x="105" y="127.5" width="17.5" height="17.5" fill="#fff"/><rect x="122.5" y="127.5" width="17.5" height="17.5" fill="#fff"/>
+<path d="M80 200h50 M80 197v6 M130 197v6" stroke="#000" stroke-width="0.5" fill="none"/>
+<text x="105" y="209" font-size="4.2" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif">Régua: 50 mm. Confira com uma régua de verdade antes de usar.</text>
+<text x="105" y="222" font-size="4.2" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif">Imprima em tamanho real (100%), papel fosco. O quadrado preto deve medir 140 mm.</text>
+<text x="105" y="231" font-size="4.2" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif">Prenda reta, em pé numa parede (topo nivelado) ou deitada numa mesa, num lugar que não muda.</text>
+<text x="105" y="240" font-size="4.2" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif">Deixe a margem branca em volta. Luz boa, sem reflexo.</text>
+<text x="105" y="252" font-size="4.2" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif">No Glass: Mais → Cômodo → Referência do cômodo: ligada. Olhe para a folha.</text>
+<text x="105" y="261" font-size="4.2" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif">Se medir diferente de 140 mm, digite o lado real em Mais → Cômodo.</text>
+</svg>

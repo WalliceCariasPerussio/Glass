@@ -96,6 +96,9 @@ const HARDWARE = [
   'Glass.exe + iPhone na mesma rede: janelas do Windows (duas ao mesmo tempo), latência e nitidez; queda e volta do Wi-Fi',
   'mouse do PC por gestos no aparelho: nenhum clique acidental e botão nunca preso (simulado aqui; confirmar no Windows real)',
   'abrir sem o PC desde o primeiro toque: exige eas update (login Expo do dono) ou app próprio',
+  'Acompanhar (◎) no iPhone e no VR Box, sentado: tremor real da cabeça sem a janela tremer, giro rápido sem sumir, mira livre, toque e pinça no botão; voltar à posição fixa; reabrir o app',
+  'referência do cômodo no iPhone: folha impressa (conferir 140 mm), distância lida × trena (Calibrar a 1 m), aproximar 30–50 cm com o celular na mão, fora de vista → só giro, reencontro; reabrir o app a ~1 m (erro em graus/cm). Não medido no aparelho',
+  'render pelo PC com Acompanhar na Tela do PC: exige reempacotar o Glass.exe (npm run empacotar com o Glass fechado)',
 ];
 
 const simulado = etapas;

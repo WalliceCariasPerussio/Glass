@@ -40,7 +40,8 @@ O "sistema" dos óculos roda inteiro no celular. O PC é opcional: serve para tr
   - **barra de baixo:** pinça e arraste para mover;
   - **cantos de baixo:** redimensionar;
   - **✕:** fechar;
-  - **⛶:** modo cinema.
+  - **⛶:** modo cinema;
+  - **◎ Fixa/Acompanhar:** fixa (padrão) fica parada no mundo; acompanhando, a janela fica na sua vista, num canto e sem tapar a mira, inteira à vista. Microgiros não a mexem e giros bruscos não a tiram da vista. Arraste a barra para mudar o lugar; tocar de novo volta à posição fixa de antes. Vale para qualquer janela (apps, Tela do PC, janelas do Windows) e fica guardado. Detalhes em `ANCORAGEM.md`.
   - O conteúdo só recebe cliques.
   - O alvo sob o ponteiro acende antes da pinça.
   - O app aberto pelo dock aparece onde você olha.
@@ -107,6 +108,8 @@ O app fala com o PC por HTTP na porta **8442** da rede local, porque o WebView d
 - **Expo Go em modo de desenvolvimento carrega o código do PC** (servidor do Expo). Depois de aberto, tudo roda sem o PC.
   - Para abrir sem o PC desde o início: publique com `npx eas-cli update` (conta Expo grátis; o login é seu) ou gere um app próprio (exige Mac ou conta de desenvolvedor Apple).
 - O rastreamento é só rotação (3DoF): andar não move o mundo.
+  - **Referência do cômodo (opcional, aproximação):** imprima `public/referencia/folha-a4.svg` (folha A4, sem impressão 3D) e ligue **Mais → Cômodo → Referência do cômodo**. Vendo a folha, as janelas fixas ficam presas ao cômodo e voltam ao lugar quando você volta a vê-la. Sem vê-la, só o giro. O chip no topo mostra **Cômodo …** (procurando), **Cômodo ✓** (presa) e **Cômodo: só giro** (fora de vista).
+  - Fixação física de verdade exige ARKit (build nativo fora do Expo Go). Veja `ANCORAGEM.md`.
 - O Expo Go não tem visão computacional nativa. As mãos rodam no WebView (MediaPipe) dentro do app.
 
 **Prints de comparação do visual:** `npm run prints` gera os três cenários (início, mundos, mesa) em 1440×810 em `prints-glass/depois/`. Os originais ficam na raiz de `prints-glass/`.
@@ -199,6 +202,8 @@ Requer Node 18 ou superior. As versões estão fixadas para continuar funcionand
 | `src/pointer.js` | converte gestos em `PointerEvent`s reais do DOM, então mão, toque e mouse usam o mesmo código |
 | `src/manip.js` | arrastar com 1 ponteiro e escalar com 2 ponteiros |
 | `src/scene.js` | cena Three.js: cubo e renderização estéreo experimental |
+| `src/acompanhar.js` | lógica pura do modo Acompanhar por janela: zona morta, suavização por tempo, limite rígido na interseção dos olhos |
+| `src/sala.js` · `src/marcador.js` | referência do cômodo: estados (procurando/presa/perdida), âncoras das janelas em relação à folha, detector ArUco |
 | `src/overlay.js` | esqueleto das mãos e cursores |
 | `src/ui.js` | janelas, relógio, laboratório e painel de capacidades |
 | `src/bus.js` | barramento de eventos (`hands`, `gesture`, `status`), ponto de integração futura com o JARVIS |

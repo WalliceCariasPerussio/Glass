@@ -129,7 +129,7 @@ export function criarSala({ sessao, ref = null, aoMudar = () => {} } = {}) {
     },
     // âncora (posição da janela em relação à folha, no rumo do cômodo) ↔ posição na cena (rumo, inclinação, distância)
     daCena(a) {
-      if (!M || !s.ref) return null;
+      if (!M || !s.ref || estado === 'desligada') return null;
       const pS = rotY(vetor(a), -s.yawRef);
       const r = rotY(pS.sub(M), -s.ref.psi);
       return [r.x, r.y, r.z].map((x) => Math.round(x * 1e4) / 1e4);
