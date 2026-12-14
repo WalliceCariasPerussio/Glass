@@ -1,0 +1,88 @@
+name: Glass iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ios.yml'
+      - 'glass-os/**'
+      - 'src/**'
+      - 'public/mundos/**'
+      - 'hardware/**/optica*.json'
+      - 'index.html'
+      - 'scripts/motor.mjs'
+      - 'scripts/setup.mjs'
+      - 'package*.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 55
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      COCOAPODS_DISABLE_STATS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            glass-os/package-lock.json
+      - name: Preparar motor e dependências
+        run: |
+          xcodebuild -version
+          npm ci --ignore-scripts --no-audit
+          node scripts/setup.mjs
+          npm run motor
+          cd glass-os
+          npm ci --no-audit
+          node --test tests/*.test.mjs
+      - name: Gerar projeto iOS
+        working-directory: glass-os
+        run: |
+          npx expo prebuild --platform ios --no-install
+          cd ios
+          pod install
+      - name: Compilar para iPhone físico
+        working-directory: glass-os/ios
+        run: |
+          set -eo pipefail
+          workspace=$(find . -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          scheme=$(basename "$workspace" .xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "$scheme" \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build \
+            | tee "$RUNNER_TEMP/build.log" | xcbeautify
+      - name: Validar e empacotar para assinatura no SideStore
+        run: |
+          set -eu
+          app=$(find "$RUNNER_TEMP/derived/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' -print -quit)
+          test -s "$app/main.jsbundle"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.wallicecariasperussio.glassos
+          bin=$(plutil -extract CFBundleExecutable raw "$app/Info.plist")
+          lipo -verify_arch arm64 "$app/$bin"
+          mkdir Payload
+          ditto "$app" "Payload/$(basename "$app")"
+          ditto -c -k --keepParent Payload Glass.ipa
+          unzip -tq Glass.ipa
+          shasum -a 256 Glass.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Glass-iPhone
+          path: Glass.ipa
+          if-no-files-found: error
+          compression-level: 0

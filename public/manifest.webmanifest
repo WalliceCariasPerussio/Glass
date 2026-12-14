@@ -1,0 +1,9 @@
+{
+  "name": "Glass AR",
+  "short_name": "Glass",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}

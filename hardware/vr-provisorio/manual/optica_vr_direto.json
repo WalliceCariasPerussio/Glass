@@ -1,0 +1,26 @@
+{
+  "tipo": "vr-direto",
+  "reflexoes": 0,
+  "focal_mm": 45.0,
+  "dist_imagem_mm": 1000.0,
+  "tela_lente_mm": 43.03,
+  "lente_olho_mm": 18.0,
+  "near_mm": 43.82,
+  "viewport_mm": [
+    62.0,
+    62.0
+  ],
+  "eixos_mm": 64.0,
+  "eixo_base_mm": 35.3,
+  "borda_tela_mm": 2.75,
+  "marca_mm": null,
+  "ppi": 460,
+  "distorcao": [
+    0,
+    0
+  ],
+  "diametro_mm": 35.0,
+  "lado_convexo": "celular",
+  "lente_espessura_mm": 7.0,
+  "provisorio": true
+}

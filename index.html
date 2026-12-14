@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Glass AR</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <!-- Camadas (de baixo para cima): câmera → cena 3D → janelas 2D → barra/menu → esqueleto e cursores -->
+  <video id="video" playsinline muted></video>
+  <video id="remoto" playsinline muted autoplay></video><!-- headset desenhado pela placa de vídeo do PC -->
+  <canvas id="scene"></canvas>
+
+  <main id="windows">
+    <section class="panel" id="p-clock">
+      <header class="panel-bar"><span>◈ Relógio</span><button class="close" aria-label="Fechar">✕</button></header>
+      <div class="panel-body clock">
+        <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="clock-time" data-clock>--:--:--</div>
+        <div class="clock-date" data-date></div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-status">
+      <header class="panel-bar"><span>◈ Status do sistema</span><button class="close" aria-label="Fechar">✕</button></header>
+      <dl class="panel-body kv" id="status"></dl>
+    </section>
+
+    <section class="panel" id="p-lab">
+      <header class="panel-bar"><span>◈ Laboratório de gestos</span><button class="close" aria-label="Fechar">✕</button></header>
+      <div class="panel-body">
+        <div class="hands-read">
+          <div class="hand-read" data-slot="0"><b>Mão 1</b> <span data-k="info">sem mão</span><div class="bar"><i></i><s></s></div></div>
+          <div class="hand-read" data-slot="1"><b>Mão 2</b> <span data-k="info">sem mão</span><div class="bar"><i></i><s></s></div></div>
+        </div>
+        <div class="row targets">
+          <button data-target>A <small>0</small></button>
+          <button data-target>B <small>0</small></button>
+          <button data-target>C <small>0</small></button>
+        </div>
+        <div class="dnd">
+          <div class="token" id="token">◆ Arraste</div>
+          <div class="dropzone" id="dropzone">Solte aqui</div>
+        </div>
+        <div class="row sens">
+          <span>Pinça</span>
+          <button data-sens="-1" aria-label="Menos sensível">−</button>
+          <b id="sens">0.30</b>
+          <button data-sens="1" aria-label="Mais sensível">+</button>
+        </div>
+        <div class="last" id="last-event">Faça pinça (polegar + indicador) sobre um alvo.</div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-caps">
+      <header class="panel-bar"><span>◈ Capacidades reais</span><button class="close" aria-label="Fechar">✕</button></header>
+      <div class="panel-body" id="caps"></div>
+    </section>
+  </main>
+
+  <header id="topbar">
+    <span class="brand">Glass</span>
+    <time data-clock-short>--:--</time>
+    <span class="chip" id="c-maos" title="Mãos vistas pela câmera" hidden>Sem mão</span>
+    <span class="chip" id="c-dof" title="Rastreamento">0DoF</span>
+    <span class="chip" id="c-sala" title="Referência do cômodo" hidden>Cômodo</span>
+    <span class="chip" id="c-pc" title="Conexão com o PC">PC</span>
+  </header>
+  <div id="status-line" role="status" hidden></div>
+  <!-- mover sem pinça: a janela segue o ponteiro; parar fixa; Cancelar (toque ou apontando) devolve ao lugar -->
+  <!-- confirmar sem pinça com o celular na mão: aciona o que a mira ou o dedo destacam (também Espaço/Enter) -->
+  <button id="confirmar" hidden aria-label="Confirmar o que está destacado"><i data-icone="ok"></i><span>Confirmar</span></button>
+  <div id="mover" role="status" hidden><span>Movendo a janela: pare para fixar</span><button id="mover-cancelar">Cancelar</button></div>
+
+  <nav id="menu" hidden>
+    <div class="menu-title">Código do PC (se não der para escanear o QR)</div>
+    <input id="codigo-pc" placeholder="código" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código mostrado no PC em localhost:8443/pc.html">
+    <button data-act="parear" data-sensivel>Conectar</button>
+    <div class="menu-title">Mãos</div>
+    <button data-act="clique">Pinça: clica</button>
+    <button data-act="miraMaos">Mira no headset: cabeça</button>
+    <button data-act="palma" title="No headset: palma esquerda aberta para o rosto mostra o botão de apps; pinçar com ela abre ou fecha o menu">Menu na palma: ligado</button>
+    <button data-act="calibrarPinca">Calibrar pinça</button>
+    <button data-act="pincaPadrao">Pinça padrão</button>
+    <div class="menu-title">Mãos e cubo</div>
+    <button data-act="skeleton">Esqueleto</button>
+    <button data-act="camera">Câmera: traseira</button>
+    <button data-act="cube">Mostrar cubo</button>
+    <button data-act="reset">Recentralizar</button>
+    <div class="menu-title">Janelas</div>
+    <button data-act="frente">Trazer tudo à frente</button>
+    <button data-panel="p-lab">Laboratório</button>
+    <button data-panel="p-clock">Relógio</button>
+    <button data-panel="p-status">Status</button>
+    <button data-panel="p-caps">Capacidades</button>
+    <div class="menu-title">Cômodo: folha de referência (ID 100) para as telas ficarem no lugar ao voltar</div>
+    <button data-act="sala" title="A câmera traseira procura a folha; vendo-a, as telas fixas ficam presas ao cômodo">Referência do cômodo: desligada</button>
+    <label class="menu-campo">Lado do quadrado preto (mm) <input id="sala-lado" type="number" min="20" max="3000" step="1" inputmode="numeric" aria-label="Lado do quadrado preto da folha em milímetros"></label>
+    <button data-act="salaCalibrar" title="Câmera a 1 m da folha, de frente (meça com uma trena)">Calibrar a 1 m da folha</button>
+    <button data-act="salaEsquecer" data-sensivel>Esquecer posições no cômodo</button>
+    <div class="menu-title">Mira e confirmação (olhar e apontar só destacam)</div>
+    <button data-act="mira">Mira da cabeça na tela</button>
+    <button data-act="confirmacao">Confirmar: tecla ou botão</button>
+    <button data-act="permTempo">Tempo da permanência: 0,9 s</button>
+    <div class="menu-title">Headset</div>
+    <button data-act="perfil">Óptica: HoloKit (espelho e vidro)</button>
+    <div class="menu-title">Avançado</div>
+    <button data-act="spin">Giro automático</button>
+    <button data-act="delegate">Backend: GPU</button>
+    <button data-act="maos">Mãos rastreadas: 2</button>
+    <button data-act="fullscreen">Tela cheia</button>
+    <button data-act="cast" data-sensivel>Espelhar no PC</button>
+    <button data-act="gpuPC" data-sensivel>Headset desenhado no PC (experimental)</button>
+  </nav>
+
+  <!-- dock único: apps (preenchidos pelo main.js, os mesmos do dock do headset) + modos + Mais (controles sob demanda).
+       No celular em pé os apps ficam num painel que abre pelo botão Apps. -->
+  <nav id="dock" aria-label="Dock">
+    <div id="dock-apps" class="dock-apps" role="group" aria-label="Apps"></div>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button id="apps-btn" aria-expanded="false" aria-controls="dock-apps"><i data-icone="apps"></i><span>Apps</span></button>
+    <button data-act="controle" data-sensivel><i data-icone="mouse"></i><span>Mouse do PC</span></button>
+    <button data-act="tela" data-sensivel><i data-icone="tela"></i><span>Tela do PC</span></button>
+    <button data-act="stereo"><i data-icone="headset"></i><span>Headset</span></button>
+    <button id="menu-btn" aria-expanded="false" aria-controls="menu"><i data-icone="mais"></i><span>Mais</span></button>
+  </nav>
+
+  <div id="stereo-bar">
+    <span>Headset · <b id="dof-headset">0DoF</b><b id="sala-headset"></b> · <b id="modo-render">desenho no celular</b></span>
+    <button data-ipd="-1">IPD −</button><b id="ipd">64 mm</b><button data-ipd="1">IPD +</button>
+    <button data-act="controle"><i data-icone="mouse"></i>Mouse</button><button data-act="tela"><i data-icone="tela"></i>Tela</button>
+    <button data-act="reset" title="Ou: pinça com as duas mãos por 1 segundo">Centralizar</button>
+    <button data-act="confirmacao" title="Como confirmar sem pinça (escolha antes de vestir)"><i data-icone="ok"></i>Confirmar: tecla ou botão</button>
+    <button data-act="perfil" title="HoloKit (espelho e vidro) ou visor VR direto (2 lentes)">Óptica: HoloKit</button>
+    <button data-act="optical">Fundo: câmera</button>
+    <button data-act="stereo">Sair</button>
+  </div>
+
+  <canvas id="overlay"></canvas>
+  <canvas id="padrao" hidden aria-hidden="true"></canvas><!-- autodiagnóstico: padrão estéreo e régua de 64 mm -->
+  <div id="editor" hidden>
+    <textarea id="editor-texto" aria-label="Texto da nota"></textarea>
+    <div><button data-editor="salvar">Salvar</button><button data-editor="cancelar">Cancelar</button></div>
+  </div>
+  <div id="toast" role="status"></div>
+
+  <div id="start">
+    <div class="start-card">
+      <h1>Glass</h1>
+      <p>Seu início com apps em volta de você. O <b>indicador</b> aponta e a <b>pinça</b> (polegar + indicador) clica; o toque também funciona.</p>
+      <button id="start-btn">Começar</button>
+      <button id="start-apontar">Começar sem pinça (apontar e confirmar)</button>
+      <button id="start-sem-camera">Usar sem câmera (mira da cabeça)</button>
+      <p id="start-pc"></p>
+      <p id="start-status">Carregando…</p>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

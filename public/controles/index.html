@@ -1,0 +1,14 @@
+﻿<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glass · Controles ópticos</title>
+<style>
+body{background:#0a121a;color:#edf5ff;font:16px system-ui;margin:auto;max-width:900px;padding:16px}h1{font-size:1.6rem}a,button{color:#76ecda}button,input{font:inherit;background:#192d39;border:1px solid #406074;border-radius:9px;padding:9px;color:white}button{cursor:pointer}input{width:4em}canvas{width:100%;background:#14212d;border-radius:14px;margin:12px 0}section{display:flex;gap:12px;flex-wrap:wrap;align-items:center}output{flex:1;min-width:145px;padding:12px;border:1px solid currentColor;border-radius:12px;font-variant-numeric:tabular-nums}p{line-height:1.5;color:#b0c4d7}
+</style>
+<h1>Glass · Controles ópticos</h1>
+<section><button id="start">Ligar câmera</button><button id="cal">Calibrar a 40 cm</button><a href="marcadores.pdf">Folha A4</a><a href="controle.stl">Peça STL</a></section>
+<p id="msg">Aponte a câmera traseira para as faces impressas. Para calibrar, mantenha só uma face visível, paralela à tela e a 40 cm da lente.</p>
+<video hidden muted playsinline></video><canvas width="800" height="400"></canvas>
+<section><output style="color:#76ecda">Esquerda · sem sinal</output><output style="color:#ffbf78">Direita · sem sinal</output></section>
+<p>Centro do cubo em cm em relação à câmera. X para a direita, Y para cima, Z para longe. As linhas mostram os eixos locais em vermelho, verde e azul. Estimativa experimental. Recalibre ao girar o celular ou trocar de câmera.</p>
+<script src="vendor/cv.js"></script><script src="vendor/aruco.js"></script><script src="vendor/svd.js"></script><script src="vendor/posit1.js"></script>
+<script src="teste.js"></script></html>

@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Glass OS",
+    "slug": "glass-os",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "com.wallicecariasperussio.glassos",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true },
+        "NSCameraUsageDescription": "O Glass usa a câmera para ver suas mãos. As imagens ficam no celular.",
+        "NSMotionUsageDescription": "O Glass usa os sensores de movimento para manter as janelas paradas quando você vira a cabeça.",
+        "NSLocalNetworkUsageDescription": "O Glass conversa com o seu PC na rede local quando você pede."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-asset"
+    ],
+    "backgroundColor": "#000000"
+  }
+}

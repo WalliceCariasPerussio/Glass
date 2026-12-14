@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Glass · renderizador</title>
+  <style>html, body { margin: 0; background: #000; } canvas { display: block; } #desktop { position: fixed; width: 2px; height: 2px; opacity: .01; }</style>
+</head>
+<body>
+  <!-- Janela oculta do Glass para Windows: desenha na placa de vídeo do PC o headset do celular -->
+  <canvas id="c"></canvas>
+  <video id="desktop" autoplay muted playsinline></video>
+  <script type="module" src="/src/render.js"></script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glass no PC</title>
+  <style>
+    :root { --cyan: #5ff3ff; --red: #ff5f6d; --green: #5fffa8; --mono: ui-monospace, Menlo, Consolas, monospace; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #02080b; color: #e6fbff; font: 15px/1.5 system-ui, sans-serif; }
+    main { max-width: 880px; margin: 0 auto; padding: 28px 18px 40px; display: grid; gap: 18px; }
+    h1 { margin: 0; font: 700 20px var(--mono); letter-spacing: .35em; color: var(--cyan); }
+    h2 { margin: 0 0 4px; font-size: 18px; }
+    p { margin: 0 0 8px; opacity: .9; }
+    .card { display: flex; gap: 20px; align-items: center; padding: 18px; border: 1px solid rgba(95, 243, 255, .3); border-radius: 12px; background: rgba(95, 243, 255, .04); }
+    .card > div { flex: 1; min-width: 0; }
+    button { font: 700 15px system-ui, sans-serif; color: #00151c; background: var(--cyan); border: 0; border-radius: 8px; padding: 14px 22px; cursor: pointer; min-width: 170px; }
+    #qr { flex: none; width: 260px; height: 260px; background: #fff; border-radius: 8px; padding: 8px; }
+    #qr svg { display: block; width: 100%; height: 100%; }
+    .ok { color: var(--green); }
+    .dim { opacity: .65; font-size: 13px; }
+    #code { font: 700 22px var(--mono); letter-spacing: .15em; }
+    .vivo { color: var(--red); font-weight: 700; }
+    .vivo:empty, #conn:empty, #gpu:empty { display: none; }
+    details { opacity: .85; }
+    summary { cursor: pointer; }
+    a { color: var(--cyan); }
+    select, .link { font: inherit; color: var(--cyan); background: none; border: 1px solid rgba(95, 243, 255, .4); border-radius: 6px; padding: 4px 8px; min-width: 0; }
+    @media (max-width: 640px) { .card { flex-direction: column; align-items: stretch; } #qr { margin: 0 auto; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>GLASS · PC</h1>
+
+    <section class="card">
+      <div id="qr" aria-label="QR code para conectar o celular"></div>
+      <div>
+        <h2>Escaneie com a câmera do iPhone</h2>
+        <p>Só uma vez. Depois é tudo pelo celular: ele escolhe quando controlar o mouse (🖱) e quando ver esta tela (🖥). Não precisa voltar aqui.</p>
+        <p id="cel" class="dim">○ Celular ainda não conectado</p>
+        <p id="mouse-info" class="vivo"></p>
+        <p id="conn" class="dim"></p>
+        <p><button id="share" hidden>Mostrar esta tela no celular</button></p>
+        <p id="gpu" class="dim"></p>
+        <p><button class="link" id="novo">Desconectar o celular (gera um código novo)</button></p>
+        <details>
+          <summary class="dim">Não consegue escanear?</summary>
+          <p class="dim">No app do celular: <b>⚙ Mais → Código do PC</b> e digite <span id="code">--------</span></p>
+          <p class="dim">Endereço: <span id="url"></span> <select id="ip" hidden aria-label="Endereço do PC na rede"></select></p>
+        </details>
+      </div>
+    </section>
+
+    <details>
+      <summary>Avançado</summary>
+      <p><a href="/espelho.html">Ver a câmera do celular no PC (espelho)</a></p>
+      <p class="dim"><b>Para o headset ficar fluido</b> (dicas de quem faz streaming para óculos):
+        PC no cabo de rede · roteador em 5 GHz no <b>canal 149 ou 44</b> com 80 MHz (o AirDrop do iPhone causa engasgos nos outros canais) ·
+        no iPhone, desligue AirDrop/Handoff/Bluetooth durante o uso e <b>não use o Modo Pouca Energia</b> (limita a 30 quadros/s) ·
+        ao compartilhar a tela, prefira o <b>tema escuro</b> do Windows: no headset o preto vira transparente.</p>
+    </details>
+  </main>
+  <script type="module" src="/src/pc.js"></script>
+</body>
+</html>

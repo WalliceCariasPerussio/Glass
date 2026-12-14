@@ -1,0 +1,21 @@
+{
+  "focal_mm": 90.0,
+  "dist_imagem_mm": 1000.0,
+  "tela_lente_mm": 82.04,
+  "lente_olho_mm": 72.0,
+  "near_mm": 88.41,
+  "viewport_mm": [
+    58.4,
+    47.72
+  ],
+  "eixos_mm": 64.0,
+  "eixo_base_mm": 29.9,
+  "borda_tela_mm": 2.76,
+  "marca_mm": 64.0,
+  "ppi": 460,
+  "olho_em_relacao_tela_mm": [
+    0,
+    -53.59,
+    -73.15
+  ]
+}
