@@ -223,8 +223,8 @@ test('acompanhando: arrastar muda o lugar na vista, cantos ampliam, cinema, rece
   expect(erros).toEqual([]);
 });
 
-test('pinça (mão sintética) no botão alterna Fixa/Acompanhar', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'mesmo caminho da mão em todos os projetos');
+// @desktop: mesmo caminho da mão em todos os projetos
+test('pinça (mão sintética) no botão alterna Fixa/Acompanhar', { tag: '@desktop' }, async ({ page }, info) => {
   const erros = await abrir(page);
   await page.evaluate(() => {
     let t = 1000;

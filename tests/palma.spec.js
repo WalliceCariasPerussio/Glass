@@ -62,9 +62,13 @@ async function preparar(page) {
       const lm = wf.map((p) => P((sx + p.x * 900) / innerWidth, (sy + p.y * 900) / innerHeight, p.z));
       return { lm, w: wf, h: [{ categoryName: lado === 'Esq' ? 'Left' : 'Right', score: 0.95 }] };
     };
-    window.tocar = (quadros) => quadros.forEach((maos) => {
+    // marcas: quadros depois dos quais se tira uma foto do botão da palma (checar no meio sem parar a câmera: entre
+    // chamadas não chegam quadros e, passados 300 ms, o vigia da câmera dá a mão por perdida). O relógio dos quadros
+    // nunca fica atrás do relógio real, que é o que o vigia usa nos quadros vazios dele.
+    window.tocar = (quadros, marcas = []) => quadros.flatMap((maos, i) => {
       const hs = maos.map(window.mao);
-      glass.processHands({ landmarks: hs.map((h) => h.lm), worldLandmarks: hs.map((h) => h.w), handedness: hs.map((h) => h.h) }, (t += 33));
+      glass.processHands({ landmarks: hs.map((h) => h.lm), worldLandmarks: hs.map((h) => h.w), handedness: hs.map((h) => h.h) }, (t = Math.max(t + 33, performance.now())));
+      return marcas.includes(i) ? [glass.os.palma] : [];
     });
     // cabeça olhando para (yaw, pitch) em graus (o mesmo Euler 'YXZ' da cena)
     window.olhar = (yaw, pitch) => {
@@ -96,20 +100,19 @@ test('palma esquerda abre o menu de apps; o clique não atravessa; escolher um a
   const erros = [];
   page.on('pageerror', (e) => erros.push(e.message));
   await preparar(page);
-  const tocar = (f) => page.evaluate((x) => window.tocar(x), f);
+  const tocar = (f, marcas) => page.evaluate(([x, m]) => window.tocar(x, m), [f, marcas]);
   // o "9" da Calculadora está sob a mira antes do menu
   await expect.poll(() => alvo(page)).toMatch(/^j\d+\|\d+$/);
 
-  // palma por ~0,3 s: o botão aparece junto à palma e o anel enche, mas ainda não está pronto
-  await tocar(q(10, [PALMA]));
-  let p = await page.evaluate(() => glass.os.palma);
+  // palma: o botão aparece junto à palma (só a cena desenhada mostra). Um quadro a cada consulta: a mão segue na imagem
+  await expect.poll(async () => { await tocar(q(1, [PALMA])); return page.evaluate(() => glass.os.palma?.visivel); }, { intervals: [50] }).toBe(true);
+  await tocar(q(10, [])); // a mão sai: o anel recomeça do zero
+  // palma por ~0,3 s (foto no 10º quadro): o anel enche, mas ainda não está pronto; ~0,6 s (18º): pronto. Pinça com a
+  // mesma mão: abre o menu e a pinça não clica no que a mira aponta (a Calculadora). Uma chamada só: a mão não sai
+  const [p, p18] = await tocar([...q(18, [PALMA]), ...q(4, [PINCA]), ...q(3, [PALMA]), ...q(10, [])], [9, 17]);
   expect(p.pronto).toBe(false);
   expect(p.progresso).toBeGreaterThan(0.4);
-  await page.waitForFunction(() => glass.os.palma?.visivel);
-  // ~0,5 s: pronto. Pinça com a mesma mão: abre o menu e a pinça não clica no que a mira aponta (a Calculadora)
-  await tocar(q(8, [PALMA]));
-  expect((await page.evaluate(() => glass.os.palma)).pronto).toBe(true);
-  await tocar([...q(4, [PINCA]), ...q(3, [PALMA]), ...q(10, [])]);
+  expect(p18.pronto).toBe(true);
   expect(await page.evaluate(() => glass.os.menuAberto)).toBe(true);
   expect(await calc(page)).toBe('0');
   expect(await page.evaluate(() => glass.os.palma)).toBe(null); // sumiu com a mão

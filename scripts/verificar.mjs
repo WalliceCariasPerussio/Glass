@@ -31,10 +31,19 @@ function contarNodeTest(s) {
   const n = (k) => Number(s.match(new RegExp(`^# ${k} (\\d+)`, 'm'))?.[1] ?? 0);
   return { resumo: `${n('pass')} ok${n('fail') ? `, ${n('fail')} falha(s)` : ''}`, detalhe: [...s.matchAll(/^not ok \d+ - (.*)$/gm)].map((m) => `✖ ${m[1]}`) };
 }
-function contarPlaywright(s) {
+function contarPlaywright(s, status) {
   const n = (k) => Number(s.match(new RegExp(`(\\d+) ${k}`))?.[1] ?? 0);
   const falhas = [...s.matchAll(/^\s+\d+\) (\[[^\]]+\] › [^\n]+?)\s*$/gm)].map((m) => `✖ ${m[1].replace(/ › [^›]+\.js:\d+:\d+/, '')}`);
-  return { resumo: `${n('passed')} ok${n('failed') ? `, ${n('failed')} falha(s)` : ''}${n('flaky') ? `, ${n('flaky')} instável(is)` : ''}, ${n('skipped')} pulado(s)`, detalhe: [...new Set(falhas)] };
+  // worker derrubado porque um processo de rede do WebKit ficou preso no Windows (ver playwright.config.js): não é
+  // falha de teste; só não reprova se foi o único erro fora dos testes e nenhum teste falhou
+  const presos = s.match(/process did not exit within \d+ms after stop/g)?.length ?? 0;
+  const foraDosTestes = Number(s.match(/(\d+) errors? (?:was|were) not a part of any test/)?.[1] ?? 0);
+  const soPreso = status !== 0 && presos > 0 && presos === foraDosTestes && !n('failed') && n('passed') > 0;
+  return {
+    ...(soPreso && { ok: true }),
+    resumo: `${n('passed')} ok${n('failed') ? `, ${n('failed')} falha(s)` : ''}${n('flaky') ? `, ${n('flaky')} instável(is)` : ''}, ${n('skipped')} pulado(s)${presos ? `, ${presos} worker(s) do WebKit preso(s)` : ''}`,
+    detalhe: [...new Set(falhas), ...(presos ? ['⚠ processo de rede do WebKit preso no Windows (some ao reiniciar o PC); worker encerrado à força'] : [])],
+  };
 }
 function verBundle() {
   const dir = join(raiz, 'glass-os/node_modules/.verificacao-bundle');

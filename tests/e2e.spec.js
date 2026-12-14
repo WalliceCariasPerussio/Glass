@@ -75,8 +75,8 @@ const twoHand = (a, b, c) => [
 ];
 const center = async (loc) => { const r = await loc.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
 
-test('detecta as duas mãos com o MediaPipe real e desenha o esqueleto', async ({ page, browserName }, info) => {
-  test.skip(browserName === 'webkit', 'WebKit do Playwright no Windows não tem MediaStream/captureStream');
+// @chromium: o WebKit do Playwright no Windows não tem MediaStream/captureStream
+test('detecta as duas mãos com o MediaPipe real e desenha o esqueleto', { tag: '@chromium' }, async ({ page, browserName }, info) => {
   const errs = trackErrors(page);
   await fakeCamera(page, 'right_hands.jpg');
   await page.goto('/');
@@ -348,9 +348,8 @@ test('layout cabe na tela sem rolagem horizontal', async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath('hud.png') });
 });
 
-test('espelho: o PC recebe a câmera e as mãos transmitidas pelo celular', async ({ page, context }, info) => {
-  // a sinalização tem um canal só (1 celular -> 1 PC): em paralelo, os projetos cruzariam as conexões
-  test.skip(info.project.name !== 'desktop', 'roda só no projeto desktop');
+// @desktop: a sinalização tem um canal só (1 celular -> 1 PC): em paralelo, os projetos cruzariam as conexões
+test('espelho: o PC recebe a câmera e as mãos transmitidas pelo celular', { tag: '@desktop' }, async ({ page, context }, info) => {
   const errs = trackErrors(page);
   await fakeCamera(page, 'right_hands.jpg');
   await page.goto('/');
@@ -383,9 +382,8 @@ test('espelho: o PC recebe a câmera e as mãos transmitidas pelo celular', asyn
   expect([...errs, ...pcErrs]).toEqual([]);
 });
 
-test('PC: o QR dá permissão geral; mouse e tela ligam e desligam só pelo celular', async ({ page, context }, info) => {
-  // estado do servidor é único (1 PC -> 1 celular): roda num projeto só
-  test.skip(info.project.name !== 'desktop', 'roda só no projeto desktop');
+// @desktop: estado do servidor é único (1 PC -> 1 celular): roda num projeto só
+test('PC: o QR dá permissão geral; mouse e tela ligam e desligam só pelo celular', { tag: '@desktop' }, async ({ page, context }, info) => {
   const pcErrs = [];
   // página do PC com getDisplayMedia falso: canvas com "texto" mudando, mesmo caminho da captura real (sem clique)
   const abrirPC = async () => {
@@ -459,8 +457,8 @@ test('PC: o QR dá permissão geral; mouse e tela ligam e desligam só pelo celu
   expect([...errs, ...pcErrs].filter((e) => !/403/.test(e))).toEqual([]);
 });
 
-test('headset pela placa de vídeo do PC: celular recebe o quadro pronto e volta a desenhar sozinho sem o PC', async ({ page, context }, info) => {
-  test.skip(info.project.name !== 'desktop', 'canal único de render: roda num projeto só');
+// @desktop: canal único de render: roda num projeto só
+test('headset pela placa de vídeo do PC: celular recebe o quadro pronto e volta a desenhar sozinho sem o PC', { tag: '@desktop' }, async ({ page, context }, info) => {
   const render = await context.newPage(); // papel da janela oculta do Glass para Windows
   const renderErrs = trackErrors(render);
   await render.goto('/render.html');
@@ -516,8 +514,8 @@ test('headset pela placa de vídeo do PC: celular recebe o quadro pronto e volta
   expect([...errs, ...renderErrs]).toEqual([]);
 });
 
-test('headset: pinça com as duas mãos por 1 s recentraliza a cabeça', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'lógica igual em todos os projetos');
+// @desktop: lógica igual em todos os projetos
+test('headset: pinça com as duas mãos por 1 s recentraliza a cabeça', { tag: '@desktop' }, async ({ page }, info) => {
   await setupHands(page);
   await page.click('#dock [data-act="stereo"]');
   const giro = () => page.evaluate(() => Math.abs(glass.scene3d.getEstado().cabeca[1])); // componente de rumo (yaw)
