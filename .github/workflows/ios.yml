@@ -75,6 +75,8 @@ jobs:
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.wallicecariasperussio.glassos
           bin=$(plutil -extract CFBundleExecutable raw "$app/Info.plist")
           xcrun lipo "$app/$bin" -verify_arch arm64
+          # o Glass não grava áudio: a permissão de microfone não pode voltar (o plugin do expo-camera a põe por padrão)
+          if plutil -extract NSMicrophoneUsageDescription raw "$app/Info.plist" >/dev/null 2>&1; then echo "Info.plist pede microfone"; exit 1; fi
           plutil -replace CFBundleVersion -string "$GITHUB_RUN_NUMBER" "$app/Info.plist"
           mkdir Payload
           ditto "$app" "Payload/$(basename "$app")"

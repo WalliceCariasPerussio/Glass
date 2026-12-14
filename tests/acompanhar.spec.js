@@ -40,8 +40,10 @@ async function abrir(page) {
   return erros;
 }
 const perto = (a, b, tol) => expect(Math.abs(a - b), `${a} ≈ ${b}`).toBeLessThan(tol);
-// espera a janela que acompanha chegar ao lugar (com vários testes em paralelo os quadros ficam lentos)
+// espera a janela que acompanha chegar ao lugar (com vários testes em paralelo os quadros ficam lentos).
+// Quadros antes de olhar: sem eles, sob carga, a janela ainda parada no rumo antigo parecia "assentada".
 async function assentar(page, app, ms = 400) {
+  await quadros(page, 3);
   await page.waitForTimeout(ms);
   await expect.poll(() => page.evaluate((a) => {
     const j = glass.os.janelas.find((x) => x.appId === a);
@@ -74,6 +76,7 @@ test('uma janela acompanha e a outra fica fixa; depois inverte; giro brusco, ±1
   // microgiro de 3°: nada se mexe no mundo (zona morta, sem tremer)
   const yA = (await est(page, 'relogio')).yaw;
   await sensor(page, 43);
+  await quadros(page, 3);
   await page.waitForTimeout(600);
   perto((await est(page, 'relogio')).yaw, yA, 0.05);
 
@@ -106,6 +109,7 @@ test('uma janela acompanha e a outra fica fixa; depois inverte; giro brusco, ±1
   const A1 = await est(page, 'relogio');
   perto(A1.yaw, A0.yaw, 0.1); perto(A1.pitch, A0.pitch, 0.1);
   await sensor(page, B0.yaw); // olha para B (o botão dela fica à vista)
+  await quadros(page, 3); // a câmera já virou: o toque é projetado com ela
   await page.waitForTimeout(800);
   await tocar(page, isMobile, await ponto(page, 'sistema', 'seguirHit'));
   await expect.poll(() => est(page, 'sistema').then((j) => j.modo)).toBe('acompanhar');

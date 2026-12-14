@@ -93,8 +93,8 @@ test('detecta as duas mãos com o MediaPipe real e desenha o esqueleto', async (
     return n;
   });
   expect(painted).toBeGreaterThan(500);
-  await page.waitForTimeout(1500);
-  expect(await page.evaluate(() => glass.perf.trk)).toBeGreaterThan(0);
+  // sob carga a inferência demora: espera o rastreamento rodar em vez de um tempo fixo
+  await expect.poll(() => page.evaluate(() => glass.perf.trk), { timeout: 15_000 }).toBeGreaterThan(0);
   console.log(`[${info.project.name}] backend=${await page.evaluate(() => glass.state.delegate)} status:`,
     await page.locator('#status').innerText());
   await page.screenshot({ path: info.outputPath('deteccao.png') });
@@ -492,10 +492,15 @@ test('headset pela placa de vídeo do PC: celular recebe o quadro pronto e volta
   await expect.poll(() => render.evaluate(() => Math.abs(window.glassRender.ultimoEstado.cabeca[1])), { timeout: 5_000 }).toBeGreaterThan(0.2);
   // o número carimbado pelo PC sobrevive ao H.264: o celular sabe com que pose cada quadro foi desenhado
   await expect.poll(() => page.evaluate(() => window.glassRemoto.seqLido), { timeout: 5_000 }).not.toBeNull();
-  // giro rápido de 30°: antes do quadro novo chegar, a reprojeção já gira a imagem para a pose de agora
+  // giro rápido de 30°: antes do quadro novo chegar, a reprojeção já gira a imagem para a pose de agora.
+  // Maior correção em cada quadro por 1,5 s: sob carga o quadro novo pode chegar já no 2º quadro, ou o vídeo parar um pouco.
   const graus = await page.evaluate(() => new Promise((ok) => {
+    window.glassRemoto.grausCorrigidos = 0; // só vale o que for calculado depois do giro
     dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 60, beta: 90, gamma: 0 }));
-    requestAnimationFrame(() => requestAnimationFrame(() => ok(window.glassRemoto.grausCorrigidos)));
+    const fim = performance.now() + 1500;
+    let max = 0;
+    const f = () => { max = Math.max(max, window.glassRemoto.grausCorrigidos); max > 10 || performance.now() > fim ? ok(max) : requestAnimationFrame(f); };
+    requestAnimationFrame(f);
   }));
   expect(graus).toBeGreaterThan(10);
   await page.screenshot({ path: info.outputPath('headset-pela-gpu.png') });
