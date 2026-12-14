@@ -1,0 +1,35 @@
+{
+  "name": "Glass OS",
+  "iconURL": "https://raw.githubusercontent.com/WalliceCariasPerussio/Glass/main/glass-os/assets/icon.png",
+  "website": "https://github.com/WalliceCariasPerussio/Glass",
+  "apps": [
+    {
+      "name": "Glass OS",
+      "bundleIdentifier": "com.wallicecariasperussio.glassos",
+      "developerName": "WalliceCariasPerussio",
+      "localizedDescription": "Janelas espaciais no iPhone com gestos das mãos e conexão opcional ao PC.",
+      "iconURL": "https://raw.githubusercontent.com/WalliceCariasPerussio/Glass/main/glass-os/assets/icon.png",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "O Glass conversa com o seu PC na rede local quando você pede.",
+          "NSMicrophoneUsageDescription": "Allow GlassOS to access your microphone",
+          "NSCameraUsageDescription": "O Glass usa a câmera para ver suas mãos. As imagens ficam no celular.",
+          "NSMotionUsageDescription": "O Glass usa os sensores de movimento para manter as janelas paradas quando você vira a cabeça."
+        }
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "3",
+          "date": "2026-12-14T04:08:36Z",
+          "size": 28439788,
+          "sha256": "9e45d90df17918caf9f70c2b1aa8ccf714e3bf02a36d528ffd0bfb02e906237b",
+          "minOSVersion": "16.4",
+          "downloadURL": "https://github.com/WalliceCariasPerussio/Glass/releases/download/v1.0.0-3/Glass.ipa"
+        }
+      ]
+    }
+  ],
+  "news": []
+}
