@@ -1,0 +1,1517 @@
+{
+ "gerado_por": "qa-fisica/verificar.py",
+ "checks": [
+  {
+   "area": "STL",
+   "nome": "holokit_caseiro_direita.stl",
+   "status": "OK",
+   "detalhe": "664 triângulos, fechada=True, orientada=True, componentes=1, gênero=3, degenerados=0, caixa 72.0 x 137.1 x 79.0 mm, 75.835 cm3, manifold3d=NoError"
+  },
+  {
+   "area": "Impressão",
+   "nome": "holokit_caseiro_direita.stl",
+   "status": "INFO",
+   "detalhe": "75.9 cm2 apoiados na mesa; 5 níveis com face no ar (pontes, sem suporte); maior em z=76.0 mm, 44.0 x 2.0 mm"
+  },
+  {
+   "area": "STL",
+   "nome": "holokit_caseiro_esquerda.stl",
+   "status": "OK",
+   "detalhe": "664 triângulos, fechada=True, orientada=True, componentes=1, gênero=3, degenerados=0, caixa 72.0 x 137.1 x 79.0 mm, 75.835 cm3, manifold3d=NoError"
+  },
+  {
+   "area": "Impressão",
+   "nome": "holokit_caseiro_esquerda.stl",
+   "status": "INFO",
+   "detalhe": "75.9 cm2 apoiados na mesa; 5 níveis com face no ar (pontes, sem suporte); maior em z=76.0 mm, 44.0 x 2.0 mm"
+  },
+  {
+   "area": "STL",
+   "nome": "suporte_celular.stl",
+   "status": "OK",
+   "detalhe": "144 triângulos, fechada=True, orientada=True, componentes=1, gênero=0, degenerados=0, caixa 85.0 x 34.5 x 80.0 mm, 62.339 cm3, manifold3d=NoError"
+  },
+  {
+   "area": "Impressão",
+   "nome": "suporte_celular.stl",
+   "status": "INFO",
+   "detalhe": "7.8 cm2 apoiados na mesa; 0 níveis com face no ar (pontes, sem suporte)"
+  },
+  {
+   "area": "STL",
+   "nome": "tampa_vr.stl",
+   "status": "OK",
+   "detalhe": "346 triângulos, fechada=True, orientada=True, componentes=1, gênero=0, degenerados=0, caixa 162.6 x 134.6 x 36.4 mm, 45.354 cm3, manifold3d=NoError"
+  },
+  {
+   "area": "Impressão",
+   "nome": "tampa_vr.stl",
+   "status": "INFO",
+   "detalhe": "119.3 cm2 apoiados na mesa; 0 níveis com face no ar (pontes, sem suporte)"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "cópia em build/",
+   "status": "OK",
+   "detalhe": "idêntica à saída do fatiador"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "holokit_caseiro_direita.stl: malha",
+   "status": "OK",
+   "detalhe": "fechada=True orientada=True componentes=1 gênero=3 volume=75.835 cm3"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "holokit_caseiro_direita.stl: dentro da mesa",
+   "status": "OK",
+   "detalhe": "x 129.0..201.0, y 59.4..196.6, z 0.00..79.0 mm (mesa 0..256 x 0..256, altura 256); folga mínima à borda 55.0 mm"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "holokit_caseiro_direita.stl: mesma geometria do STL atual",
+   "status": "OK",
+   "detalhe": "diferença simétrica 0.0020 mm3; triângulos 664/664, volume 75.835/75.835 cm3"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "holokit_caseiro_esquerda.stl: malha",
+   "status": "OK",
+   "detalhe": "fechada=True orientada=True componentes=1 gênero=3 volume=75.835 cm3"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "holokit_caseiro_esquerda.stl: dentro da mesa",
+   "status": "OK",
+   "detalhe": "x 55.0..127.0, y 59.4..196.6, z 0.00..79.0 mm (mesa 0..256 x 0..256, altura 256); folga mínima à borda 55.0 mm"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "holokit_caseiro_esquerda.stl: mesma geometria do STL atual",
+   "status": "OK",
+   "detalhe": "diferença simétrica 0.0021 mm3; triângulos 664/664, volume 75.835/75.835 cm3"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "distância entre peças na placa",
+   "status": "OK",
+   "detalhe": "2.00 mm"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "G-code embutido íntegro (md5)",
+   "status": "OK",
+   "detalhe": "md5 be07d6f8974b…"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "G-code = build/plate_1.gcode",
+   "status": "OK",
+   "detalhe": "hardware/build/holokit_caseiro_output/plate_1.gcode"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "extrusões do modelo dentro da mesa",
+   "status": "OK",
+   "detalhe": "x 55.2..200.8, y 59.9..196.1, z até 79.00 mm"
+  },
+  {
+   "area": "3MF holokit_caseiro.3mf",
+   "nome": "massa do fatiamento",
+   "status": "OK",
+   "detalhe": "145.8 g (47.7 m de filamento; recalculado 145.8 g); peças maciças pesariam 193 g → 76% preenchido; tempo 5h 49m 53s"
+  },
+  {
+   "area": "3MF suporte_celular.3mf",
+   "nome": "cópia em build/",
+   "status": "OK",
+   "detalhe": "idêntica à saída do fatiador"
+  },
+  {
+   "area": "3MF suporte_celular.3mf",
+   "nome": "perfil do projeto = perfil do 3MF",
+   "status": "OK",
+   "detalhe": "Bambu Lab A1 0.4 nozzle / 0.20mm Standard @BBL A1 / ['Generic PETG Calibrated']"
+  },
+  {
+   "area": "3MF suporte_celular.3mf",
+   "nome": "suporte_celular.stl: malha",
+   "status": "OK",
+   "detalhe": "fechada=True orientada=True componentes=1 gênero=0 volume=62.339 cm3"
+  },
+  {
+   "area": "3MF suporte_celular.3mf",
+   "nome": "suporte_celular.stl: dentro da mesa",
+   "status": "OK",
+   "detalhe": "x 110.8..145.2, y 85.5..170.5, z 0.00..80.0 mm (mesa 0..256 x 0..256, altura 256); folga mínima à borda 85.5 mm"
+  },
+  {
+   "area": "3MF suporte_celular.3mf",
+   "nome": "suporte_celular.stl: mesma geometria do STL atual",
+   "status": "OK",
+   "detalhe": "diferença simétrica 0.0004 mm3; triângulos 144/144, volume 62.339/62.339 cm3"
+  },
+  {
+   "area": "3MF suporte_celular.3mf",
+   "nome": "G-code embutido íntegro (md5)",
+   "status": "OK",
+   "detalhe": "md5 220ec4232340…"
+  },
+  {
+   "area": "3MF suporte_celular.3mf",
+   "nome": "G-code = build/plate_1.gcode",
+   "status": "OK",
+   "detalhe": "hardware/build/suporte_celular_output/plate_1.gcode"
+  },
+  {
+   "area": "3MF suporte_celular.3mf",
+   "nome": "extrusões do modelo dentro da mesa",
+   "status": "OK",
+   "detalhe": "x 111.0..145.0, y 85.7..170.3, z até 80.00 mm"
+  },
+  {
+   "area": "3MF suporte_celular.3mf",
+   "nome": "massa do fatiamento",
+   "status": "OK",
+   "detalhe": "40.2 g (13.2 m de filamento; recalculado 40.2 g); peças maciças pesariam 79 g → 51% preenchido; tempo 1h 55m 36s"
+  },
+  {
+   "area": "3MF tampa_vr.3mf",
+   "nome": "cópia em build/",
+   "status": "OK",
+   "detalhe": "idêntica à saída do fatiador"
+  },
+  {
+   "area": "3MF tampa_vr.3mf",
+   "nome": "perfil do projeto = perfil do 3MF",
+   "status": "OK",
+   "detalhe": "Bambu Lab A1 0.4 nozzle / 0.20mm Standard @BBL A1 / ['Generic PETG Calibrated']"
+  },
+  {
+   "area": "3MF tampa_vr.3mf",
+   "nome": "tampa_vr.stl: malha",
+   "status": "OK",
+   "detalhe": "fechada=True orientada=True componentes=1 gênero=0 volume=45.354 cm3"
+  },
+  {
+   "area": "3MF tampa_vr.3mf",
+   "nome": "tampa_vr.stl: dentro da mesa",
+   "status": "OK",
+   "detalhe": "x 46.7..209.3, y 60.7..195.3, z 0.00..36.4 mm (mesa 0..256 x 0..256, altura 256); folga mínima à borda 46.7 mm"
+  },
+  {
+   "area": "3MF tampa_vr.3mf",
+   "nome": "tampa_vr.stl: mesma geometria do STL atual",
+   "status": "OK",
+   "detalhe": "diferença simétrica 0.0001 mm3; triângulos 346/346, volume 45.354/45.354 cm3"
+  },
+  {
+   "area": "3MF tampa_vr.3mf",
+   "nome": "G-code embutido íntegro (md5)",
+   "status": "OK",
+   "detalhe": "md5 a5d3121dc97e…"
+  },
+  {
+   "area": "3MF tampa_vr.3mf",
+   "nome": "G-code = build/plate_1.gcode",
+   "status": "OK",
+   "detalhe": "hardware/build/tampa_vr_output/plate_1.gcode"
+  },
+  {
+   "area": "3MF tampa_vr.3mf",
+   "nome": "extrusões do modelo dentro da mesa",
+   "status": "OK",
+   "detalhe": "x 46.9..209.1, y 60.9..195.1, z até 36.40 mm"
+  },
+  {
+   "area": "3MF tampa_vr.3mf",
+   "nome": "massa do fatiamento",
+   "status": "OK",
+   "detalhe": "51.7 g (16.9 m de filamento; recalculado 51.7 g); peças maciças pesariam 58 g → 90% preenchido; tempo 1h 53m 23s"
+  },
+  {
+   "area": "Docs",
+   "nome": "MONTAGEM.md cita massa e tempo do fatiamento atual (headset)",
+   "status": "OK",
+   "detalhe": "fatiamento: 146 g, 5h 49m 53s"
+  },
+  {
+   "area": "Docs",
+   "nome": "MONTAGEM.md cita massa e tempo do fatiamento atual (tampa VR)",
+   "status": "OK",
+   "detalhe": "fatiamento: 52 g, 1h 53m 23s"
+  },
+  {
+   "area": "Óptica",
+   "nome": "optica.json = constantes atuais do CAD",
+   "status": "OK",
+   "detalhe": "focal 90.0 mm, tela→lente 82.04, lente→olho 72.0, near 88.41"
+  },
+  {
+   "area": "Óptica",
+   "nome": "olho_em_relacao_tela_mm",
+   "status": "INFO",
+   "detalhe": "campo não é lido por src/ (nenhum uso)"
+  },
+  {
+   "area": "Dimensões",
+   "nome": "STL direita = CAD atual (incl. altura que depende da focal)",
+   "status": "OK",
+   "detalhe": "min [14.0, -25.65, 0.0] max [86.0, 111.49, 79.0] (esperado [14.0, -25.65, 0.0] [86.0, 111.49, 79.0])"
+  },
+  {
+   "area": "Dimensões",
+   "nome": "metade esquerda = espelho da direita",
+   "status": "OK",
+   "detalhe": "diferença 0.0000 mm3"
+  },
+  {
+   "area": "Encaixes",
+   "nome": "metades só se tocam na face de colagem",
+   "status": "OK",
+   "detalhe": "sobreposição 0.0000 mm3"
+  },
+  {
+   "area": "Encaixes",
+   "nome": "área de colagem entre as metades",
+   "status": "INFO",
+   "detalhe": "7.7 cm2 (face x = 0, já sem os 3 furos)"
+  },
+  {
+   "area": "Encaixes",
+   "nome": "berço do celular",
+   "status": "OK",
+   "detalhe": "fenda 9.40 mm para 8.25 mm (folga 1.15); comprimento 152.0 mm: 16 Pro 149,6 (folga 2.4), 15 Pro 146,6 (folga 5.4); apoio em y=50.99 (CAD 50.99); encosto 18.0 mm acima do apoio nas pontas e 40.0 mm no centro (face do centro em z=82.50, 0.50 mm atrás da do encosto baixo)"
+  },
+  {
+   "area": "Encaixes",
+   "nome": "celular com capa",
+   "status": "OK",
+   "detalhe": "a fenda tem 9.40 mm: capa de 1 mm por lado já não entra; MONTAGEM.md manda tirar a capa"
+  },
+  {
+   "area": "Encaixes",
+   "nome": "tela tremendo no berço",
+   "status": "INFO",
+   "detalhe": "o celular pode correr ±0.57 mm em z e ±2.7 mm em x (15 Pro); efeito na imagem na seção de sensibilidade"
+  },
+  {
+   "area": "Óptica",
+   "nome": "apoio do celular no STL = eixo_base do optica.json",
+   "status": "OK",
+   "detalhe": "centro do viewport 29.90 mm acima do apoio medido (optica.json 29.9)"
+  },
+  {
+   "area": "Óptica",
+   "nome": "entalhe da aba na posição da marca do render",
+   "status": "OK",
+   "detalhe": "entalhe aberto em x = ±64.0 mm e aba fechada ao lado"
+  },
+  {
+   "area": "Encaixes",
+   "nome": "cartão da lente 69 x 49 mm",
+   "status": "OK",
+   "detalhe": "49 mm em 49.40 mm (folga 0.40, apertado para corte a estilete; centro óptico em z 45.5..45.9, nominal 46); vão de 2.70 mm para a espessura da lente (não informada)"
+  },
+  {
+   "area": "Encaixes",
+   "nome": "trava lateral do cartão da lente",
+   "status": "ALERTA",
+   "detalhe": "batente externo em x = ±72.00: empurrado para fora, o centro óptico fica em 32.00 mm (nominal 32). Nada o mantém lá: o cartão corre até 6.0 mm para dentro (centro em 26.0) no vão de 2.70 mm. Cada mm desloca a imagem daquele olho 0.59°: até 3.5° de erro de convergência; uma gota de cola ou fita no cartão já encostado resolve"
+  },
+  {
+   "area": "Encaixes",
+   "nome": "combinador 150 x 55 x 4 mm",
+   "status": "OK",
+   "detalhe": "vão dos trilhos 4.40 mm para 4 mm (acrílico de 2 mm: calçar); largura livre 152.0 mm (1 mm por lado, 2 mm de trilho); no batente o centro do vidro fica +0.37 mm do centro óptico, borda de baixo 17.8 mm abaixo dos olhos e 25.4 mm à frente"
+  },
+  {
+   "area": "Encaixes",
+   "nome": "furos dos pinos (filamento 1,75 ± 0,05)",
+   "status": "OK",
+   "detalhe": "3 furos alinhados nas duas metades, Ø livre 1.954 mm (folga 0.15 a 0.25 mm no diâmetro; furo impresso costuma fechar 0,1–0,2 mm), 8.0 mm por metade: pino ≤ 16 mm"
+  },
+  {
+   "area": "Encaixes",
+   "nome": "zona livre para óculos",
+   "status": "OK",
+   "detalhe": "nada rígido até z = 19.0 mm à frente dos olhos em |x| < 72, |y| < 30 (CAD exige 18.0)"
+  },
+  {
+   "area": "Tela–lente",
+   "nome": "superfícies que fixam U (desdobrado: z_tela + K_espelho - y_lente)",
+   "status": "OK",
+   "detalhe": "face de baixo da tampa K=34.892 em 3 pontos (CAD 34.893); assento da lente y=25.00 com lábio em 27.70; tela entre a aba/postes z=72.60 e o encosto z=82.00 (CAD usa o meio, 73.15). Nada mais entra em U. ±1 mm em U: imagem 0.886–1.146 m (0.13 D por mm)"
+  },
+  {
+   "area": "Tela–lente",
+   "nome": "celular inclina no berço",
+   "status": "OK",
+   "detalhe": "encosto de 40 mm no centro e 18 mm nas pontas: sem EVA o celular inclina até 2.4° para trás (cabeça baixa) e 1.3° para a frente (postes). Para trás, o centro da imagem fica +0.69 mm em U (1.10 m) e o topo +1.67 mm (1.27 m); antes do encosto central eram 3,7° e +2,9 mm. Com a tira de EVA: ver abaixo"
+  },
+  {
+   "area": "Tela–lente",
+   "nome": "EVA de 1.5 mm no encosto central (MONTAGEM)",
+   "status": "OK",
+   "detalhe": "a face do encosto central está em z=82.50, 0.50 mm atrás do encosto baixo: a tira de 1.5 mm fica +0.15 mm do celular encostado na aba (não aperta). Tratada como rígida, deixa 0.20° para trás e 0.29° para a frente (topo da imagem -0.59 a -0.36 mm em U). EVA de 2 mm apertaria 0.35 mm"
+  },
+  {
+   "area": "Tela–lente",
+   "nome": "assento do cartão da lente",
+   "status": "OK",
+   "detalhe": "o cartão apoia em abas de 2.6–3.0 mm atrás, 2.0–2.4 mm na frente, 2.0 mm no lado externo e 0.0 mm no interno (encostado no batente)"
+  },
+  {
+   "area": "Docs",
+   "nome": "MONTAGEM.md: tabela do paquímetro = peça atual",
+   "status": "OK",
+   "detalhe": "esperado {'altura': '137,1', 'fenda': '9,40', 'aba': '2,20', 'L1': '79,8 a 80,2', 'L1+aba': '82,2'}"
+  },
+  {
+   "area": "Tela–lente",
+   "nome": "montagem recomendada (celular na aba, lente 2 mm com ranhuras para baixo, acrílico 2 mm, fita 0,1 mm)",
+   "status": "INFO",
+   "detalhe": "U muda -2.2 a -1.2 mm: imagem a 0.78–0.87 m. Os desvios de montagem superam o ±1 mm; a impressão contribui ±0,25 mm"
+  },
+  {
+   "area": "Luz",
+   "nome": "feixe livre pela peça impressa, IPD 58 mm",
+   "status": "OK",
+   "detalhe": "450/450 raios passam (2 olhos x pupila Ø4 mm em 9 pontos x viewport em grade 5x5)"
+  },
+  {
+   "area": "Luz",
+   "nome": "feixe livre pela peça impressa, IPD 64 mm",
+   "status": "OK",
+   "detalhe": "450/450 raios passam (2 olhos x pupila Ø4 mm em 9 pontos x viewport em grade 5x5)"
+  },
+  {
+   "area": "Luz",
+   "nome": "feixe livre pela peça impressa, IPD 70 mm",
+   "status": "OK",
+   "detalhe": "450/450 raios passam (2 olhos x pupila Ø4 mm em 9 pontos x viewport em grade 5x5)"
+  },
+  {
+   "area": "Luz",
+   "nome": "pegada na lente cabe no cartão",
+   "status": "OK",
+   "detalhe": "raios usam x -28.4..+28.4 mm do centro óptico (cartão -29..+40) e z 24.7..67.3 (cartão cobre com certeza 21.4..70.0); folga mínima 0.6 mm"
+  },
+  {
+   "area": "Luz",
+   "nome": "posição do espelho de 73 x 70 mm na tampa",
+   "status": "OK",
+   "detalhe": "o feixe (IPD 58–70) ocupa 65.1 mm ao longo da tampa (13.7 a 78.8 mm da borda traseira, tampa de 82.5 mm) e x 2.8..61.2: a borda traseira tem de ficar entre 8.8 e 13.7 mm; encostado na nervura (fita de 0.1 mm) fica em 9.90 mm, e encostado no centro (x 0..73)"
+  },
+  {
+   "area": "Encaixes",
+   "nome": "espelho na nervura x tela do celular",
+   "status": "OK",
+   "detalhe": "a quina de baixo da frente do espelho (y=103.9, topo do viewport em 104.8) fica em z=71.99, -0.62 mm do plano da tela encostada na aba (z=72.60): sem contato"
+  },
+  {
+   "area": "Luz",
+   "nome": "pegada no combinador cabe no vidro",
+   "status": "OK",
+   "detalhe": "feixe 16.6..60.2 mm ao longo do plano, vidro parado no batente 5.4..60.4: o batente deixa 11 mm sobrando embaixo e falta 0.0 mm em cima. O centro da pupila vê até 16.7° para cima (imagem vai a 15.1°): só a borda de cima da pupila perde luz no topo da imagem (0.0% dos raios amostrados, IPD 64)"
+  },
+  {
+   "area": "Tampa VR",
+   "nome": "encaixe no headset",
+   "status": "OK",
+   "detalhe": "sem interferência; folga 0.30 mm fora do lábio de cima (0.30 mm nele: ver abaixo)"
+  },
+  {
+   "area": "Tampa VR",
+   "nome": "presa no headset",
+   "status": "OK",
+   "detalhe": "0,5 mm de deslocamento já bate em: +x, -x, cima, baixo, trás"
+  },
+  {
+   "area": "Tampa VR",
+   "nome": "entra deslizando de frente (MONTAGEM.md)",
+   "status": "OK",
+   "detalhe": "trajeto livre de 30 mm para a frente"
+  },
+  {
+   "area": "Tampa VR",
+   "nome": "bloqueia a luz do mundo",
+   "status": "OK",
+   "detalhe": "936 raios dos olhos (IPD 58/64/70, -24..24° x -28..16°, de 4 em 4°): sem a tampa 936 saem para o mundo; com ela, 0"
+  },
+  {
+   "area": "Tampa VR",
+   "nome": "não toca no feixe, nos óculos nem nas câmeras",
+   "status": "OK",
+   "detalhe": "a tampa ocupa z 40.0..76.4: fora do envelope convexo dos 1350 raios da tela, além da zona dos óculos (z < 18) e atrás das costas do celular (z 80.9), onde estão as câmeras"
+  },
+  {
+   "area": "Óptica",
+   "nome": "focal fora de 90 mm (peça já impressa)",
+   "status": "INFO",
+   "detalhe": "84 mm: imagem a 3.6 m, escala +5.6%; 100 mm: 0.53 m, -6.9%; abaixo de 82.0 mm não há imagem. Confere com MONTAGEM.md (3,5 m / 0,5 m / 82 mm). O render usa near fixo: medir a focal, regerar optica.json e o app"
+  },
+  {
+   "area": "Óptica",
+   "nome": "incerteza da focal medida",
+   "status": "OK",
+   "detalhe": "cada mm de focal muda a imagem 0.11 D (U: 0,13 D/mm) e a escala do render 0.82%. O passo 2 da MONTAGEM mede v = f·d/(d − f), não f: lâmpada a 3 m dá +2.8 mm (a 10 m, +0.8); regerando com esse valor a imagem vai a 1.42 m. Medir até a face lisa com as ranhuras para a lâmpada tira 1.3 mm (0.87 m). Com lâmpada ≥ 10 m (ou f = v·d/(v + d)), ranhuras para a folha e ±0.8 mm de leitura, a montagem recomendada fica em 0.73–0.94 m. Azul–vermelho do PMMA: 1.13–0.95 m (só 0.16 D)"
+  },
+  {
+   "area": "Óptica",
+   "nome": "espelho de acrílico (refletor na face de trás)",
+   "status": "INFO",
+   "detalhe": "o CAD supõe reflexão no plano da tampa sem espessura; com 2 mm de PMMA a tela parece 1.3–2.4 mm mais perto (imagem a 0.86–0.77 m em vez de 1.0 m) e o eixo desce 1.30 mm na tela (+1.41 mm por mm de fita): imagem 0.84° acima nos dois olhos. Diferença de fita entre os lados vira desalinhamento vertical (0.92°/mm)"
+  },
+  {
+   "area": "Óptica",
+   "nome": "sensibilidade lateral",
+   "status": "INFO",
+   "detalhe": "lente deslocada da tela: 0.59°/mm (só aquele olho); tela inteira deslocada: 0.65°/mm (os dois olhos juntos); olho deslocado: 0.057°/mm. Escala quase não depende de U e E (near varia 0.088 mm por mm de E e 0.73 mm por mm de focal)"
+  },
+  {
+   "area": "Render",
+   "nome": "janelas, marca e near do headset.js = peça",
+   "status": "OK",
+   "detalhe": "viewports 58.4 x 47.72 mm em ±32 mm, centro 29.90 mm acima do apoio, marca em 64.0 mm, near 88.41 mm; tela útil 141.1 x 65.1 mm"
+  },
+  {
+   "area": "Render",
+   "nome": "frustum assimétrico quando IPD ≠ 64 mm",
+   "status": "OK",
+   "detalhe": "IPD 58–70 contra o traçado paraxial: pior erro de vergência 0.0000° (antes 0,59° por mm de IPD)"
+  },
+  {
+   "area": "Massa",
+   "nome": "headset montado com celular",
+   "status": "INFO",
+   "detalhe": "≈ 486 g (16 Pro: +12 g; tampa VR: +52 g); MONTAGEM.md diz cerca de 480 g com o celular"
+  },
+  {
+   "area": "Dimensões",
+   "nome": "suporte_celular.stl = CAD",
+   "status": "OK",
+   "detalhe": "largura 80.0 (CAD 80), base 85.0 ≤ 85; fenda 14 mm (celular + capa), 15° para trás"
+  }
+ ],
+ "medidas": {
+  "entradas_sha256_16": {
+   "hardware/holokit_caseiro.3mf": "ae3cf6ab3a72399c",
+   "hardware/holokit_caseiro.py": "f79d92310d7a745e",
+   "hardware/holokit_caseiro_direita.stl": "afa8b7872246ae30",
+   "hardware/holokit_caseiro_esquerda.stl": "357907e9f0144872",
+   "hardware/optica.json": "3d1b8d0794d8a8a7",
+   "hardware/suporte_celular.3mf": "7c5a4d664696a59e",
+   "hardware/suporte_celular.py": "0a8359aacb6e9e49",
+   "hardware/suporte_celular.stl": "3c2a337806067975",
+   "hardware/tampa_vr.3mf": "4b7408eeda8ee252",
+   "hardware/tampa_vr.py": "0afafc301329acfd",
+   "hardware/tampa_vr.stl": "0d3ab8064ccd580c",
+   "src/headset.js": "401e8eba2c11aa43"
+  },
+  "stl": {
+   "holokit_caseiro_direita.stl": {
+    "triangulos": 664,
+    "vertices": 328,
+    "fechada": true,
+    "orientacao_consistente": true,
+    "degenerados": 0,
+    "componentes": 1,
+    "genero": 3.0,
+    "volume_cm3": 75.835,
+    "area_cm2": 515.4,
+    "caixa_mm": [
+     72.0,
+     137.133,
+     79.0
+    ],
+    "min_mm": [
+     14.0,
+     -25.647,
+     0.0
+    ],
+    "manifold3d": "NoError",
+    "volume_manifold_cm3": 75.835,
+    "mesa_cm2": 75.9,
+    "pontes": [
+     {
+      "z_mm": 2.5,
+      "area_mm2": 1.4,
+      "extensao_mm": [
+       1.6,
+       1.6
+      ]
+     },
+     {
+      "z_mm": 3.0,
+      "area_mm2": 10.8,
+      "extensao_mm": [
+       4.0,
+       2.7
+      ]
+     },
+     {
+      "z_mm": 15.6,
+      "area_mm2": 4.4,
+      "extensao_mm": [
+       2.2,
+       2.0
+      ]
+     },
+     {
+      "z_mm": 49.0,
+      "area_mm2": 5.4,
+      "extensao_mm": [
+       2.7,
+       2.0
+      ]
+     },
+     {
+      "z_mm": 76.0,
+      "area_mm2": 86.3,
+      "extensao_mm": [
+       44.0,
+       2.0
+      ]
+     }
+    ]
+   },
+   "holokit_caseiro_esquerda.stl": {
+    "triangulos": 664,
+    "vertices": 328,
+    "fechada": true,
+    "orientacao_consistente": true,
+    "degenerados": 0,
+    "componentes": 1,
+    "genero": 3.0,
+    "volume_cm3": 75.835,
+    "area_cm2": 515.4,
+    "caixa_mm": [
+     72.0,
+     137.133,
+     79.0
+    ],
+    "min_mm": [
+     -86.0,
+     -25.647,
+     0.0
+    ],
+    "manifold3d": "NoError",
+    "volume_manifold_cm3": 75.835,
+    "mesa_cm2": 75.9,
+    "pontes": [
+     {
+      "z_mm": 2.5,
+      "area_mm2": 1.4,
+      "extensao_mm": [
+       1.6,
+       1.6
+      ]
+     },
+     {
+      "z_mm": 3.0,
+      "area_mm2": 10.8,
+      "extensao_mm": [
+       4.0,
+       2.7
+      ]
+     },
+     {
+      "z_mm": 15.6,
+      "area_mm2": 4.4,
+      "extensao_mm": [
+       2.2,
+       2.0
+      ]
+     },
+     {
+      "z_mm": 49.0,
+      "area_mm2": 5.4,
+      "extensao_mm": [
+       2.7,
+       2.0
+      ]
+     },
+     {
+      "z_mm": 76.0,
+      "area_mm2": 86.3,
+      "extensao_mm": [
+       44.0,
+       2.0
+      ]
+     }
+    ]
+   },
+   "suporte_celular.stl": {
+    "triangulos": 144,
+    "vertices": 74,
+    "fechada": true,
+    "orientacao_consistente": true,
+    "degenerados": 0,
+    "componentes": 1,
+    "genero": 0.0,
+    "volume_cm3": 62.339,
+    "area_cm2": 223.45,
+    "caixa_mm": [
+     85.0,
+     34.461,
+     80.0
+    ],
+    "min_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "manifold3d": "NoError",
+    "volume_manifold_cm3": 62.339,
+    "mesa_cm2": 7.8,
+    "pontes": []
+   },
+   "tampa_vr.stl": {
+    "triangulos": 346,
+    "vertices": 175,
+    "fechada": true,
+    "orientacao_consistente": true,
+    "degenerados": 0,
+    "componentes": 1,
+    "genero": 0.0,
+    "volume_cm3": 45.354,
+    "area_cm2": 471.73,
+    "caixa_mm": [
+     162.6,
+     134.6,
+     36.4
+    ],
+    "min_mm": [
+     -81.3,
+     -26.3,
+     0.0
+    ],
+    "manifold3d": "NoError",
+    "volume_manifold_cm3": 45.354,
+    "mesa_cm2": 119.3,
+    "pontes": []
+   }
+  },
+  "3MF holokit_caseiro.3mf": {
+   "sha256_16": "ae3cf6ab3a72399c",
+   "perfil": {
+    "printer_model": "Bambu Lab A1",
+    "printer_settings_id": "Bambu Lab A1 0.4 nozzle",
+    "print_settings_id": "0.20mm Standard @BBL A1",
+    "filament_settings_id": [
+     "Generic PETG Calibrated"
+    ],
+    "filament_type": [
+     "PETG"
+    ],
+    "curr_bed_type": "Textured PEI Plate",
+    "nozzle_diameter": [
+     "0.4"
+    ],
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "15%",
+    "enable_support": "0",
+    "bed_exclude_area": []
+   },
+   "mesa_mm": [
+    0.0,
+    0.0,
+    256.0,
+    256.0,
+    256.0
+   ],
+   "pecas": {
+    "holokit_caseiro_direita.stl": {
+     "malha": {
+      "triangulos": 664,
+      "vertices": 328,
+      "fechada": true,
+      "orientacao_consistente": true,
+      "degenerados": 0,
+      "componentes": 1,
+      "genero": 3.0,
+      "volume_cm3": 75.835,
+      "area_cm2": 515.4,
+      "caixa_mm": [
+       72.0,
+       137.133,
+       79.0
+      ],
+      "min_mm": [
+       129.0,
+       59.432,
+       0.0
+      ],
+      "manifold3d": "NoError",
+      "volume_manifold_cm3": 75.835
+     },
+     "mesa_min_mm": [
+      129.0,
+      59.43,
+      0.0
+     ],
+     "mesa_max_mm": [
+      201.0,
+      196.56,
+      79.0
+     ]
+    },
+    "holokit_caseiro_esquerda.stl": {
+     "malha": {
+      "triangulos": 664,
+      "vertices": 328,
+      "fechada": true,
+      "orientacao_consistente": true,
+      "degenerados": 0,
+      "componentes": 1,
+      "genero": 3.0,
+      "volume_cm3": 75.835,
+      "area_cm2": 515.4,
+      "caixa_mm": [
+       72.0,
+       137.133,
+       79.0
+      ],
+      "min_mm": [
+       55.0,
+       59.432,
+       0.0
+      ],
+      "manifold3d": "NoError",
+      "volume_manifold_cm3": 75.835
+     },
+     "mesa_min_mm": [
+      55.0,
+      59.43,
+      0.0
+     ],
+     "mesa_max_mm": [
+      127.0,
+      196.56,
+      79.0
+     ]
+    }
+   },
+   "fatiamento": {
+    "massa_g": 145.78,
+    "comprimento_m": 47.72414,
+    "densidade": 1.27,
+    "tempo": "5h 49m 53s",
+    "tempo_s": 20993.0,
+    "camadas": "395",
+    "volume_solido_cm3": 151.67,
+    "massa_se_macico_g": 192.6,
+    "fracao_preenchida": 0.757
+   }
+  },
+  "3MF suporte_celular.3mf": {
+   "sha256_16": "7c5a4d664696a59e",
+   "perfil": {
+    "printer_model": "Bambu Lab A1",
+    "printer_settings_id": "Bambu Lab A1 0.4 nozzle",
+    "print_settings_id": "0.20mm Standard @BBL A1",
+    "filament_settings_id": [
+     "Generic PETG Calibrated"
+    ],
+    "filament_type": [
+     "PETG"
+    ],
+    "curr_bed_type": "Textured PEI Plate",
+    "nozzle_diameter": [
+     "0.4"
+    ],
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "15%",
+    "enable_support": "0",
+    "bed_exclude_area": []
+   },
+   "mesa_mm": [
+    0.0,
+    0.0,
+    256.0,
+    256.0,
+    256.0
+   ],
+   "pecas": {
+    "suporte_celular.stl": {
+     "malha": {
+      "triangulos": 144,
+      "vertices": 74,
+      "fechada": true,
+      "orientacao_consistente": true,
+      "degenerados": 0,
+      "componentes": 1,
+      "genero": 0.0,
+      "volume_cm3": 62.339,
+      "area_cm2": 223.45,
+      "caixa_mm": [
+       34.461,
+       85.0,
+       80.0
+      ],
+      "min_mm": [
+       110.771,
+       85.5,
+       0.0
+      ],
+      "manifold3d": "NoError",
+      "volume_manifold_cm3": 62.339
+     },
+     "mesa_min_mm": [
+      110.77,
+      85.5,
+      0.0
+     ],
+     "mesa_max_mm": [
+      145.23,
+      170.5,
+      80.0
+     ]
+    }
+   },
+   "fatiamento": {
+    "massa_g": 40.22,
+    "comprimento_m": 13.16742,
+    "densidade": 1.27,
+    "tempo": "1h 55m 36s",
+    "tempo_s": 6936.0,
+    "camadas": "400",
+    "volume_solido_cm3": 62.339,
+    "massa_se_macico_g": 79.2,
+    "fracao_preenchida": 0.508
+   }
+  },
+  "3MF tampa_vr.3mf": {
+   "sha256_16": "4b7408eeda8ee252",
+   "perfil": {
+    "printer_model": "Bambu Lab A1",
+    "printer_settings_id": "Bambu Lab A1 0.4 nozzle",
+    "print_settings_id": "0.20mm Standard @BBL A1",
+    "filament_settings_id": [
+     "Generic PETG Calibrated"
+    ],
+    "filament_type": [
+     "PETG"
+    ],
+    "curr_bed_type": "Textured PEI Plate",
+    "nozzle_diameter": [
+     "0.4"
+    ],
+    "layer_height": "0.2",
+    "wall_loops": "3",
+    "sparse_infill_density": "15%",
+    "enable_support": "0",
+    "bed_exclude_area": []
+   },
+   "mesa_mm": [
+    0.0,
+    0.0,
+    256.0,
+    256.0,
+    256.0
+   ],
+   "pecas": {
+    "tampa_vr.stl": {
+     "malha": {
+      "triangulos": 346,
+      "vertices": 175,
+      "fechada": true,
+      "orientacao_consistente": true,
+      "degenerados": 0,
+      "componentes": 1,
+      "genero": 0.0,
+      "volume_cm3": 45.354,
+      "area_cm2": 471.73,
+      "caixa_mm": [
+       162.6,
+       134.6,
+       36.4
+      ],
+      "min_mm": [
+       46.7,
+       60.7,
+       0.0
+      ],
+      "manifold3d": "NoError",
+      "volume_manifold_cm3": 45.354
+     },
+     "mesa_min_mm": [
+      46.7,
+      60.7,
+      0.0
+     ],
+     "mesa_max_mm": [
+      209.3,
+      195.3,
+      36.4
+     ]
+    }
+   },
+   "fatiamento": {
+    "massa_g": 51.73,
+    "comprimento_m": 16.93421,
+    "densidade": 1.27,
+    "tempo": "1h 53m 23s",
+    "tempo_s": 6803.0,
+    "camadas": "182",
+    "volume_solido_cm3": 45.354,
+    "massa_se_macico_g": 57.6,
+    "fracao_preenchida": 0.898
+   }
+  },
+  "cad": {
+   "FOCAL": 90.0,
+   "DIST_IMAGEM": 1000.0,
+   "D_COMB": 46.0,
+   "C_LENTE": 26.0,
+   "A_TELA": 27.15,
+   "EIXO_BASE": 29.9,
+   "VP_W": 58.4,
+   "VP_H": 47.72,
+   "EIXOS": 64.0,
+   "MARCA": 64.0,
+   "CEL_COMP": 149.6,
+   "CEL_ALT": 71.5,
+   "CEL_ESP": 8.25,
+   "MEIA_LARG": 76.0,
+   "PAREDE": 3.0,
+   "ESP_LAMINA": 4.4,
+   "ZONA_OCULOS_Z": 18.0,
+   "X_BATENTE_LENTE": 72.0,
+   "D_NERVURA": 10.0,
+   "SUBIR_BATENTE": 3.0,
+   "E": 72.0,
+   "U": 82.0432,
+   "B": 54.8932,
+   "Y_LENTE": 26.0,
+   "Y_ESP": 80.8932,
+   "Z_ESP": 46.0,
+   "Z_TELA": 73.15,
+   "Y_APOIO": 50.9932,
+   "K_ESP": 34.8932,
+   "K_COMB": -46.0,
+   "NEAR": 88.4086,
+   "XL": 79.0
+  },
+  "encaixes_mm": {
+   "celular": {
+    "fenda_z": [
+     72.6,
+     82.0
+    ],
+    "fenda_espessura": 9.4,
+    "comprimento_livre": 152.0,
+    "apoio_y": 50.99,
+    "encosto_acima_do_apoio": 18.0,
+    "encosto_centro_acima_do_apoio": 40.0,
+    "encosto_centro_z": 82.498
+   },
+   "cartao_lente": {
+    "piso_y": 25.0,
+    "teto_y": 27.7,
+    "vao_y": 2.7,
+    "z_livre": [
+     21.0,
+     70.4
+    ],
+    "canal_x": [
+     -72.0,
+     72
+    ],
+    "centro_optico_x_possivel": [
+     26.0,
+     32
+    ]
+   },
+   "combinador": {
+    "vao_normal": 4.396,
+    "centro_vao_desvio": -0.0,
+    "batente_mu": 60.4,
+    "centro_vidro_desvio_ao_longo": 0.37,
+    "largura_livre": 151.99,
+    "borda_inferior_yz": [
+     -17.8,
+     25.4
+    ]
+   },
+   "pinos": {
+    "diametro_livre": 1.954,
+    "profundidade_por_metade": 7.99
+   },
+   "espelho": {
+    "pegada_ao_longo_da_tampa": [
+     13.7,
+     78.8
+    ],
+    "tampa_comprimento": 82.5,
+    "borda_traseira_do_espelho_70mm_entre": [
+     8.8,
+     13.7
+    ],
+    "pegada_x": [
+     2.8,
+     61.2
+    ],
+    "borda_traseira_na_nervura": 9.9,
+    "quina_frente_baixo_z": 71.986,
+    "quina_y": 103.91,
+    "tela_z": 72.602,
+    "comprimento_max_ao_longo": 70.87,
+    "comprimento_min_para_o_feixe": 68.95
+   }
+  },
+  "distancia_tela_lente": {
+   "U_cad_mm": 82.043,
+   "imagem_m_U_menos_1_0_mais_1": [
+    0.886,
+    1.0,
+    1.146
+   ],
+   "dioptrias_por_mm": 0.128,
+   "superficies_mm": {
+    "espelho_K_em_z30_46_65": [
+     34.892,
+     34.892,
+     34.892
+    ],
+    "espelho_K_cad": 34.893,
+    "assento_lente_y": 25.0,
+    "labio_traseiro_y": 27.698,
+    "tela_aba_z": 72.602,
+    "tela_postes_z": 72.602,
+    "encosto_z": 81.998,
+    "encosto_altura": 18.0,
+    "encosto_centro_z": 82.498,
+    "encosto_centro_altura": 40.0,
+    "parede_frontal_interna_z": 70.398,
+    "janela_da_placa_z_x": [
+     24.001,
+     67.999,
+     3.002,
+     70.0
+    ]
+   },
+   "apoios_do_cartao_mm": {
+    "tras": [
+     2.6,
+     3.0
+    ],
+    "frente": [
+     2.0,
+     2.4
+    ],
+    "lado_externo": 2.0,
+    "lado_interno": 0.0
+   },
+   "inclinacao_celular_graus": {
+    "para_tras": 2.36,
+    "para_frente": 1.31
+   },
+   "inclinacao_dU_mm": {
+    "base": [
+     0.44,
+     -0.3
+    ],
+    "centro": [
+     -0.1,
+     0.69
+    ],
+    "topo": [
+     -0.65,
+     1.67
+    ]
+   },
+   "eva_1_5_rigido": {
+    "folga_ate_o_celular_na_aba": 0.15,
+    "graus": [
+     0.2,
+     0.29
+    ],
+    "dU_mm": {
+     "base": [
+      -0.35,
+      -0.53
+     ],
+     "centro": [
+      -0.47,
+      -0.45
+     ],
+     "topo": [
+      -0.59,
+      -0.36
+     ]
+    }
+   },
+   "orcamento_dU_mm": {
+    "celular solto na fenda, em pé": [
+     -0.55,
+     0.6,
+     0.93,
+     1.08
+    ],
+    "celular inclinado: centro da imagem": [
+     -0.1,
+     0.69,
+     0.99,
+     1.1
+    ],
+    "celular inclinado: topo da imagem": [
+     -0.65,
+     1.67,
+     0.92,
+     1.27
+    ],
+    "lente 2 mm: ranhuras para cima / para baixo": [
+     -1.0,
+     0.34,
+     0.89,
+     1.05
+    ],
+    "cartão erguido até o lábio traseiro": [
+     -0.7,
+     0.0,
+     0.92,
+     1.0
+    ],
+    "fita sob o espelho 0,1 a 1 mm": [
+     -1.41,
+     -0.14,
+     0.85,
+     0.98
+    ],
+    "espelho acrílico 2 mm, face de trás (tangencial / sagital)": [
+     -2.39,
+     -1.3,
+     0.77,
+     0.86
+    ],
+    "espelho de 1ª superfície 1 a 2 mm (dica da MONTAGEM)": [
+     -2.83,
+     -1.41,
+     0.73,
+     0.85
+    ],
+    "OLED sob o vidro da tela (estimativa 0,6–0,9 mm, n 1,5)": [
+     0.4,
+     0.6,
+     1.05,
+     1.08
+    ],
+    "escala da impressão ±0,3% (estimativa)": [
+     -0.25,
+     0.25,
+     0.97,
+     1.03
+    ]
+   },
+   "montagem_recomendada": {
+    "dU_mm": [
+     -2.23,
+     -1.15
+    ],
+    "imagem_m": [
+     0.78,
+     0.87
+    ]
+   },
+   "conferencia_paquimetro_mm": {
+    "L1_piso_a_tampa_rente_parede_orelha_0.1_0.3_0.5": [
+     80.19,
+     79.99,
+     79.79
+    ],
+    "espessura_da_aba": 2.2,
+    "fenda_do_celular": 9.4,
+    "altura_total": 137.13,
+    "profundidade_total": 72.0
+   }
+  },
+  "feixe_bloqueado": {
+   "58": [],
+   "64": [],
+   "70": []
+  },
+  "pegadas_mm": {
+   "espelho_mu": [
+    58.18,
+    123.32
+   ],
+   "espelho_x": [
+    2.83,
+    61.17
+   ],
+   "lente_x": [
+    3.58,
+    60.42
+   ],
+   "lente_z": [
+    24.71,
+    67.29
+   ],
+   "comb_mu": [
+    16.55,
+    60.19
+   ],
+   "comb_x": [
+    6.46,
+    57.54
+   ]
+  },
+  "raios_fora_do_vidro": {
+   "58": 0.0,
+   "64": 0.0,
+   "70": 0.0
+  },
+  "tampa_vr": {
+   "folga_mm": 0.3,
+   "folga_labio_mm": 0.3,
+   "presa_em": {
+    "+x": true,
+    "-x": true,
+    "cima": true,
+    "baixo": true,
+    "trás": true
+   },
+   "deslizar_choque_mm": null,
+   "choque_max_mm3": 0,
+   "labio_x_interno": 79.3,
+   "tampa_espelho_x_externo": 79.0,
+   "tampa_espelho_topo_y": 111.49,
+   "raios_do_mundo": 936,
+   "passam_sem_tampa": 936,
+   "passam_com_tampa": []
+  },
+  "sensibilidade": {
+   "focal": [
+    {
+     "focal_mm": 80,
+     "imagem_m": null,
+     "dioptrias": 0,
+     "near_mm": 80.2,
+     "erro_escala_render_%": 10.2,
+     "fov_h_graus": 40.0
+    },
+    {
+     "focal_mm": 82,
+     "imagem_m": null,
+     "dioptrias": 0,
+     "near_mm": 82.01,
+     "erro_escala_render_%": 7.8,
+     "fov_h_graus": 39.2
+    },
+    {
+     "focal_mm": 84,
+     "imagem_m": 3.59,
+     "dioptrias": 0.28,
+     "near_mm": 83.72,
+     "erro_escala_render_%": 5.6,
+     "fov_h_graus": 38.5
+    },
+    {
+     "focal_mm": 86,
+     "imagem_m": 1.86,
+     "dioptrias": 0.54,
+     "near_mm": 85.36,
+     "erro_escala_render_%": 3.6,
+     "fov_h_graus": 37.8
+    },
+    {
+     "focal_mm": 88,
+     "imagem_m": 1.28,
+     "dioptrias": 0.78,
+     "near_mm": 86.92,
+     "erro_escala_render_%": 1.7,
+     "fov_h_graus": 37.1
+    },
+    {
+     "focal_mm": 90,
+     "imagem_m": 1.0,
+     "dioptrias": 1.0,
+     "near_mm": 88.41,
+     "erro_escala_render_%": 0.0,
+     "fov_h_graus": 36.6
+    },
+    {
+     "focal_mm": 92,
+     "imagem_m": 0.83,
+     "dioptrias": 1.2,
+     "near_mm": 89.84,
+     "erro_escala_render_%": -1.6,
+     "fov_h_graus": 36.0
+    },
+    {
+     "focal_mm": 95,
+     "imagem_m": 0.67,
+     "dioptrias": 1.48,
+     "near_mm": 91.86,
+     "erro_escala_render_%": -3.8,
+     "fov_h_graus": 35.3
+    },
+    {
+     "focal_mm": 100,
+     "imagem_m": 0.53,
+     "dioptrias": 1.89,
+     "near_mm": 94.97,
+     "erro_escala_render_%": -6.9,
+     "fov_h_graus": 34.2
+    }
+   ],
+   "focal_incerteza": {
+    "dioptrias_por_mm_de_focal": 0.106,
+    "escala_render_%_por_mm_de_focal": 0.82,
+    "vies_da_medida_mm": {
+     "lampada_2_m": 4.24,
+     "lampada_3_m": 2.78,
+     "lampada_5_m": 1.65,
+     "lampada_10_m": 0.82,
+     "face_lisa_com_ranhuras_para_a_lampada": -1.34
+    },
+    "imagem_m_se_regerar_com_o_vies": {
+     "lampada_2_m": 1.8,
+     "lampada_3_m": 1.42,
+     "lampada_5_m": 1.21,
+     "lampada_10_m": 1.09,
+     "face_lisa_com_ranhuras_para_a_lampada": 0.87
+    },
+    "imagem_m_por_cor_focal_90_em_588nm": {
+     "azul_486": 1.131,
+     "verde_d_588": 1.0,
+     "vermelho_656": 0.954
+    },
+    "residuo_mm_com_cuidado": 0.8,
+    "imagem_m_montagem_recomendada": [
+     0.78,
+     0.87
+    ],
+    "imagem_m_montagem_recomendada_com_residuo": [
+     0.73,
+     0.94
+    ]
+   },
+   "distancias": {
+    "celular encostado na aba (-0,55)": {
+     "dU": -0.55,
+     "dE": 0,
+     "imagem_m": 0.934,
+     "erro_escala_%": 0.12
+    },
+    "celular encostado atrás (+0,6)": {
+     "dU": 0.6,
+     "dE": 0,
+     "imagem_m": 1.083,
+     "erro_escala_%": -0.14
+    },
+    "espelho acrílico 2 mm, sagital": {
+     "dU": -1.3,
+     "dE": 0,
+     "imagem_m": 0.857,
+     "erro_escala_%": 0.3
+    },
+    "espelho acrílico 2 mm, tangencial": {
+     "dU": -2.39,
+     "dE": 0,
+     "imagem_m": 0.765,
+     "erro_escala_%": 0.54
+    },
+    "fita de 0,5 mm sob o espelho": {
+     "dU": -0.71,
+     "dE": 0,
+     "imagem_m": 0.917,
+     "erro_escala_%": 0.16
+    },
+    "vidro 4 mm refletindo na face de cima": {
+     "dU": 0,
+     "dE": -2.83,
+     "imagem_m": 0.997,
+     "erro_escala_%": 0.28
+    },
+    "olho 10 mm mais longe": {
+     "dU": 0,
+     "dE": 10,
+     "imagem_m": 1.01,
+     "erro_escala_%": -0.99
+    },
+    "olho 10 mm mais perto": {
+     "dU": 0,
+     "dE": -10,
+     "imagem_m": 0.99,
+     "erro_escala_%": 1.01
+    }
+   },
+   "graus_por_mm": {
+    "lente_vs_tela": 0.591,
+    "tela_vs_lente": 0.648,
+    "olho_vs_conjunto": 0.057
+   }
+  },
+  "render_vs_fisica": [
+   {
+    "ipd_mm": 58.0,
+    "erro_esq_graus": -0.0,
+    "erro_dir_graus": 0.0,
+    "erro_vergencia_graus (+ = divergente)": 0.0,
+    "com_correcao_graus": 0.0003
+   },
+   {
+    "ipd_mm": 60.0,
+    "erro_esq_graus": -0.0,
+    "erro_dir_graus": 0.0,
+    "erro_vergencia_graus (+ = divergente)": 0.0,
+    "com_correcao_graus": 0.0003
+   },
+   {
+    "ipd_mm": 62.0,
+    "erro_esq_graus": -0.0,
+    "erro_dir_graus": 0.0,
+    "erro_vergencia_graus (+ = divergente)": 0.0,
+    "com_correcao_graus": 0.0003
+   },
+   {
+    "ipd_mm": 64.0,
+    "erro_esq_graus": 0.0,
+    "erro_dir_graus": 0.0,
+    "erro_vergencia_graus (+ = divergente)": 0.0,
+    "com_correcao_graus": 0.0003
+   },
+   {
+    "ipd_mm": 66.0,
+    "erro_esq_graus": 0.0,
+    "erro_dir_graus": -0.0,
+    "erro_vergencia_graus (+ = divergente)": -0.0,
+    "com_correcao_graus": 0.0003
+   },
+   {
+    "ipd_mm": 68.0,
+    "erro_esq_graus": 0.0,
+    "erro_dir_graus": -0.0,
+    "erro_vergencia_graus (+ = divergente)": -0.0,
+    "com_correcao_graus": 0.0003
+   },
+   {
+    "ipd_mm": 70.0,
+    "erro_esq_graus": 0.0,
+    "erro_dir_graus": -0.0,
+    "erro_vergencia_graus (+ = divergente)": -0.0,
+    "com_correcao_graus": 0.0003
+   }
+  ],
+  "massa_conjunto_g": {
+   "peça impressa (fatiamento)": 145.8,
+   "combinador vidro 150x55x4 (2,5 g/cm3)": 82.5,
+   "2 espelhos acrílico 73x70x2 (1,19)": 24.3,
+   "2 lentes PMMA 69x49x2 (espessura suposta)": 16.1,
+   "faixa + EVA (suposto)": 30,
+   "iPhone 15 Pro (ficha técnica)": 187,
+   "total": 486
+  }
+ },
+ "resumo": {
+  "OK": 69,
+  "ALERTA": 1,
+  "FALHA": 0,
+  "INFO": 12
+ }
+}
