@@ -74,7 +74,8 @@ jobs:
           test -s "$app/main.jsbundle"
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.wallicecariasperussio.glassos
           bin=$(plutil -extract CFBundleExecutable raw "$app/Info.plist")
-          lipo -verify_arch arm64 "$app/$bin"
+          xcrun lipo "$app/$bin" -verify_arch arm64
+          plutil -replace CFBundleVersion -string "$GITHUB_RUN_NUMBER" "$app/Info.plist"
           mkdir Payload
           ditto "$app" "Payload/$(basename "$app")"
           ditto -c -k --keepParent Payload Glass.ipa

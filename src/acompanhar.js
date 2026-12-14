@@ -73,7 +73,9 @@ export function limitar(p, e, reg, folga = 0) {
 // O tamanho guardado não muda; se não couber ao lado, a janela aparece menor (escala visual s). Sobra uma zona morta
 // até a borda de fora (e um pouco em cima e embaixo): microgiros não encostam no limite rígido, nada treme.
 export function lugarPadrao(reg, tam, atual = { x: 0 }) {
-  const lado = atual.x < -G(1) ? -1 : 1, C = SEGUIR.CENTRO, Z = SEGUIR.ZONA, V = SEGUIR.ZONA / 2;
+  const lado = atual.x < -G(1) ? -1 : 1, C = SEGUIR.CENTRO, V = SEGUIR.ZONA / 2;
+  // campo estreito (celular em pé, ~30°): sem a folga de fora, senão a janela ficaria minúscula
+  const Z = (reg.r - reg.l) / 2 - C - 2 * SEGUIR.MARGEM > 3 * SEGUIR.ZONA ? SEGUIR.ZONA : 0;
   const [x0, x1] = lado > 0 ? [C, reg.r - Z] : [reg.l + Z, -C];
   const s = escalaQueCabe(tam, x0, x1, reg.b + V, reg.t - V), e = extensao(tam, s);
   return { ...limitar({ x: (x0 + x1) / 2, y: (reg.b + reg.t) / 2 + (e.bot - e.top) / 2 }, e, reg), s };

@@ -10,7 +10,8 @@ const CODIGO = new AR.Dictionary('ARUCO_MIP_36h12').codeList[100]; // bits da fo
 
 const estado = (page) => page.evaluate(() => glass.os.estado());
 const est = async (page, app) => (await estado(page)).find((j) => j.app === app);
-const sensor = (page, alpha, beta = 90) => page.evaluate(([a, b]) => dispatchEvent(Object.assign(new Event('deviceorientation'), { alpha: a, beta: b, gamma: 0 })), [alpha, beta]);
+// a mesma leitura duas vezes seguidas: zera a velocidade (sem a previsão de 30 ms de um giro que o teste não fez)
+const sensor = (page, alpha, beta = 90) => page.evaluate(([a, b]) => { for (let i = 0; i < 2; i++) dispatchEvent(Object.assign(new Event('deviceorientation'), { alpha: a, beta: b, gamma: 0 })); }, [alpha, beta]);
 const quadros = (page, n = 2) => page.evaluate((k) => new Promise((ok) => { const f = () => (--k ? requestAnimationFrame(f) : ok()); requestAnimationFrame(f); }), n);
 const ponto = (page, app, parte) => page.evaluate(([a, p]) => glass.scene3d.projetar(glass.os.janelas.find((j) => j.appId === a).p[p]), [app, parte]);
 const naVista = (page, app) => page.evaluate((a) => glass.os.naVista(glass.os.janelas.find((j) => j.appId === a)), app);
@@ -72,12 +73,17 @@ test('uma janela acompanha e a outra fica fixa; depois inverte; giro brusco, ±1
   await sensor(page, 163);
   await quadros(page, 2);
   expect(await folga(page, 'relogio')).toBeGreaterThan(1.5);
-  // passar por ±180° (179° → −179°): sem dar a volta inteira, sempre à vista
-  await sensor(page, 179);
+  // passar por ±180° (170° → −170°): sem dar a volta inteira (rumo no mundo sempre perto da cabeça), sempre à vista
+  await sensor(page, 170);
   await page.waitForTimeout(1500);
   const antes = await naVista(page, 'relogio');
-  await sensor(page, 181);
-  for (let i = 0; i < 6; i++) { await quadros(page, 1); expect(await folga(page, 'relogio')).toBeGreaterThan(1.5); }
+  await sensor(page, 190);
+  for (let i = 0; i < 8; i++) {
+    await quadros(page, 1);
+    expect(await folga(page, 'relogio')).toBeGreaterThan(1.5);
+    const d = await page.evaluate(() => { const j = glass.os.janelas.find((x) => x.appId === 'relogio'), d = j.v.yaw - glass.os.yawCabeca; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI; });
+    expect(d).toBeLessThan(60);
+  }
   await page.waitForTimeout(1200);
   const depois = await naVista(page, 'relogio');
   perto(depois.x, antes.x, 1); perto(depois.y, antes.y, 1);
@@ -136,11 +142,16 @@ test('acompanhando: arrastar muda o lugar na vista, cantos ampliam, cinema, rece
   await sensor(page, 0);
   await page.waitForTimeout(1500);
 
-  // canto: amplia (o tamanho guardado cresce; o desenho continua inteiro na vista)
+  // canto: amplia (o tamanho guardado cresce; o desenho continua inteiro na vista). A que acompanha fica à frente das
+  // fixas: o canto dela ganha mesmo quando encosta numa fixa.
   const w0 = (await est(page, 'relogio')).w;
-  const [cx, cy] = await page.evaluate(() => { const j = glass.os.janelas.find((x) => x.appId === 'relogio'); return glass.scene3d.projetar(j.p.cantoDHit, [0.25, -0.25, 0]); });
-  await page.mouse.move(cx, cy); await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(cx + 5 * i, cy + 5 * i);
+  const [cx, cy] = await page.evaluate(() => { const j = glass.os.janelas.find((x) => x.appId === 'relogio'); return glass.scene3d.projetar(j.p.cantoEHit, [-0.25, -0.25, 0]); });
+  await page.mouse.move(cx, cy);
+  expect((await page.evaluate(() => glass.os.alvoPonteiro(1))).chave).toMatch(/\|cantoE$/);
+  const idRel = await page.evaluate(() => glass.os.janelas.find((x) => x.appId === 'relogio').id);
+  expect((await page.evaluate(() => glass.os.alvoPonteiro(1))).chave).toBe(`${idRel}|cantoE`);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(cx - 5 * i, cy + 5 * i);
   await page.mouse.up();
   await page.waitForTimeout(1500);
   expect((await est(page, 'relogio')).w).toBeGreaterThan(w0 * 1.03);
@@ -237,7 +248,7 @@ const DESENHAR_FOLHA = (codigo) => {
     }
   };
 };
-const distJanela = (page, app) => page.evaluate((a) => glass.os.janelas.find((j) => j.appId === a).alvo.dist);
+const distJanela = (page, app) => page.evaluate((a) => glass.os.janelas.find((j) => j.appId === a).alvo.dist, app);
 
 test('referência do cômodo: procura, presa, chegar perto move as telas, fora de vista e reencontro', async ({ page, browserName }) => {
   await page.addInitScript(DESENHAR_FOLHA, CODIGO);

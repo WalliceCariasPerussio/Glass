@@ -66,6 +66,7 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
 
   // view: tamanho da tela do celular (no PC vem do celular; no celular é a própria janela)
   const size = { w: 1, h: 1, dpr: 1 };
+  const margens = { cima: 0, baixo: 0 }; // px da tela única cobertos por controles da página (barra de cima, dock)
   let view = null, forcar = true, ultimoDesenho = 0;
   let otica = PERFIS.holokit; // perfil óptico ativo (src/perfis.js)
   const qDesenhada = new Quaternion();
@@ -147,8 +148,14 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
       os.info.fovV = MathUtils.degToRad(camera.fov);
       os.info.fovH = 2 * Math.atan(Math.tan(os.info.fovV / 2) * camera.aspect);
     }
-    // o que os dois olhos veem ao mesmo tempo (Acompanhar mantém a janela inteira aí dentro)
-    os.info.vista = regiaoVisivel(lay ? { olhos: lay.olhos, dist: OS.DIST } : { fovH: os.info.fovH, fovV: os.info.fovV });
+    // o que os dois olhos veem ao mesmo tempo (Acompanhar mantém a janela inteira aí dentro); na tela única, sem a
+    // faixa coberta pela barra de cima e pelo dock
+    const vista = regiaoVisivel(lay ? { olhos: lay.olhos, dist: OS.DIST } : { fovH: os.info.fovH, fovV: os.info.fovV });
+    if (!lay) {
+      const tv = Math.tan(os.info.fovV / 2);
+      vista.t = Math.atan(tv * (1 - (2 * margens.cima) / size.h)); vista.b = -Math.atan(tv * (1 - (2 * margens.baixo) / size.h));
+    }
+    os.info.vista = vista;
     os.info.headset = stereoOn;
     const mudou = os.atualizar(cabeca);
     // Desenho sob demanda: cena parada (cabeça, janelas, hover, mundo) não é redesenhada. Poupa GPU e bateria do celular
@@ -307,6 +314,7 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
     render, setHands, renderRemoto, marcarSeq,
     setStereo(on) { stereoOn = on; hands.visible = on; forcar = true; },
     setIPD(m) { ipd = m; forcar = true; },
+    setMargens({ cima = 0, baixo = 0 }) { margens.cima = Math.max(0, cima); margens.baixo = Math.max(0, baixo); },
     // perfil óptico (id de src/perfis.js) e ajuste da distorção [k1, k2] medido no teste de alinhamento
     setPerfil(id, distorcao) { otica = { ...perfilDe(id), ...(distorcao && { distorcao }) }; forcar = true; },
     get perfil() { return otica; },

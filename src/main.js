@@ -926,6 +926,15 @@ function renderLoop(t) {
   requestAnimationFrame(renderLoop);
 }
 
+// faixas da tela única cobertas pela barra de cima e pelo dock: Acompanhar não põe a barra de uma janela embaixo delas
+function margensTela() {
+  const cima = $('#topbar').getBoundingClientRect(), dock = $('#dock').getBoundingClientRect();
+  scene3d.setMargens({ cima: cima.height ? cima.bottom : 0, baixo: dock.height ? innerHeight - dock.top : 0 });
+}
+addEventListener('resize', margensTela);
+setInterval(margensTela, 1000);
+margensTela();
+
 const camLabel = () => `${{ environment: 'traseira', user: 'frontal' }[state.cam.facingMode] ?? 'webcam'}${state.mirror ? ' (espelhada)' : ''}`;
 setInterval(() => {
   const now = performance.now(), dt = (now - perf.since) / 1000;

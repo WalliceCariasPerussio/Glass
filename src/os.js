@@ -22,6 +22,7 @@ export const OS = {
   DOCK_PITCH: G(-22), DOCK_DIST: 0.85, // abaixo das janelas e acima da barra do celular
   DOCK_SEGUE: G(35),      // o dock vem atrás do rumo da cabeça quando ela se afasta mais que isto (sempre recuperável)
   GAP: G(3), CINEMA: 0.92, // cinema: 92% do campo de visão real
+  PERTO: 0.05,            // m: acompanhando, a janela fica um pouco à frente das fixas (por cima delas e recebe o toque)
   LAYOUT_INICIAL: ['relogio', 'sistema'],
 };
 
@@ -288,6 +289,7 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     const num = (...xs) => xs.every(Number.isFinite); // layout salvo vem do aparelho: só números válidos
     if (seguir && num(seguir.x, seguir.y, seguir.s)) {
       j.seguir = { x: seguir.x, y: seguir.y, s: MathUtils.clamp(seguir.s, 0.2, 1), indo: true, fixa: { yaw: pos.yaw, pitch: pos.pitch, dist: pos.dist } };
+      j.alvo.dist = Math.max(0.5, pos.dist - OS.PERTO);
     }
     if (Array.isArray(sala) && sala.length === 3 && num(...sala)) j.sala = sala;
     else ancorar(j);
@@ -354,7 +356,9 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
       j.seguir = null;
     } else {
       const cur = paraCabeca(j.alvo, cab);
-      j.seguir = { ...lugarPadrao(regiao(), tamanho(j), cur), indo: true, fixa: { yaw: j.alvo.yaw, pitch: j.alvo.pitch, dist: j.alvo.dist } };
+      j.seguir = { indo: true, fixa: { yaw: j.alvo.yaw, pitch: j.alvo.pitch, dist: j.alvo.dist } };
+      j.alvo.dist = Math.max(0.5, j.alvo.dist - OS.PERTO);
+      Object.assign(j.seguir, lugarPadrao(regiao(), tamanho(j), cur));
     }
     marcar(); salvar();
     aoAcao('seguir', { ligado: !!j.seguir, nome: j.nome ?? j.app.nome });
