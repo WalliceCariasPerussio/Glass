@@ -353,7 +353,7 @@ test.describe('app Glass OS (motor do Expo, simulado)', () => {
       const comMenu = glass.os.menuAberto;
       glassNativo.evento({ tipo: 'controle', botao: 'voltar' }); // fecha o menu
       const semMenu = glass.os.menuAberto;
-      glassNativo.evento({ tipo: 'controle', botao: 'voltar' }); // nada por cima: centraliza
+      glassNativo.evento({ tipo: 'controle', botao: 'voltar' }); // nada por cima: só avisa (o toque que fechou não conta)
       return [tipos, comMenu, semMenu, glass.state.stereo];
     })).toEqual([['down', 'cancel', 'confirmar:olhar'], true, false, true]);
     // IPD pelo app Sistema (no headset a barra de cima só responde a toque)
@@ -584,11 +584,13 @@ test.describe('app Glass OS no Android (VR Box + controle)', () => {
       let n = 0;
       const f = glass.os.trazerFrente;
       glass.os.trazerFrente = (...a) => { n++; return f(...a); };
-      glassNativo.evento({ tipo: 'controle', botao: 'voltar' });
-      const um = n;
-      glassNativo.evento({ tipo: 'controle', botao: 'voltar' });
+      glass.os.alternarMenu();
+      glassNativo.evento({ tipo: 'controle', botao: 'voltar' }); // fecha o menu
+      glassNativo.evento({ tipo: 'controle', botao: 'voltar' }); // logo depois: o toque que desfez não conta para o duplo
+      const desfez = n;
+      glassNativo.evento({ tipo: 'controle', botao: 'voltar' }); // segundo seguido sem nada por cima: centraliza
       glass.os.trazerFrente = f;
-      return [um, n];
+      return [desfez, n];
     })).toEqual([0, 1]);
     await page.click('#stereo-bar [data-act="stereo"]');
     await expect(page.locator('body')).not.toHaveClass(/stereo/);

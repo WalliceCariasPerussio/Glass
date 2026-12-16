@@ -741,7 +741,7 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     const auto = info.mira.confirmacao !== 'botao';
     m.progresso = auto && m.moveu ? Math.min(1, parado / info.mira.ms) : 0;
     if (auto && m.moveu && parado >= info.mira.ms) terminarMover(true);
-    else if (!m.moveu && parado > 3000) terminarMover(false); // não moveu: desiste sozinho
+    else if (auto && !m.moveu && parado > 3000) terminarMover(false); // começou sozinho e não moveu: desiste (com botão, só R1/R2 terminam)
   }
 
   function clicar(c) {

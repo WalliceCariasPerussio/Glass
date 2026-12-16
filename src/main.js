@@ -467,9 +467,11 @@ function esquecerPC(msg) {
 }
 
 async function pingPC() {
-  if (codigoPC) {
-    const r = await fetch(`/pc/ping?p=${encodeURIComponent(codigoPC)}`, { cache: 'no-store' }).catch(() => null);
-    if (r?.status === 403) esquecerPC(MSG_CODIGO);
+  const c = codigoPC;
+  if (c) {
+    const r = await fetch(`/pc/ping?p=${encodeURIComponent(c)}`, { cache: 'no-store' }).catch(() => null);
+    if (c !== codigoPC) { /* QR novo durante a consulta: a resposta é do código velho */ }
+    else if (r?.status === 403) esquecerPC(MSG_CODIGO);
     else if (r?.ok) Object.assign(pc, await r.json(), { ok: true });
     else pc.ok = false;
   }
@@ -805,9 +807,9 @@ let ultimoVoltar = 0, segurandoPC = false; // arrastar no Windows por dois toque
 function soltarPC() { if (segurandoPC) { botaoPC('u'); segurandoPC = false; toast('Solto no Windows.', 1200); } }
 function botaoControle(b) {
   if (b === 'voltar') { // sem nada para desfazer, centralizar pede dois toques: um a mais não reorganiza tudo sem querer
-    const agora = performance.now(), duplo = agora - ultimoVoltar < 700;
-    ultimoVoltar = agora;
-    if (!algoParaVoltar() && !duplo) { bip('nada'); return toast('R2 de novo para centralizar as janelas', 1500); }
+    const agora = performance.now(), duplo = agora - ultimoVoltar < 700, algo = algoParaVoltar();
+    ultimoVoltar = algo || duplo ? 0 : agora; // o toque que desfez algo não conta como o 1º do duplo
+    if (!algo && !duplo) { bip('nada'); return toast('R2 de novo para centralizar as janelas', 1500); }
     bip('voltar');
     return voltar();
   }
@@ -843,7 +845,7 @@ function botaoControle(b) {
 // ponto (0–1) sob a mira da cabeça numa janela do PC (Tela inteira ou janela solta), no headset, com o PC
 // conectado: [x, y, fonte]; null fora delas
 function pontoPC() {
-  const h = state.stereo && pc.ok && codigoPC && os.olharSobre;
+  const h = state.stereo && pc.ok && codigoPC && !os.movendo && os.olharSobre; // movendo/mudando o tamanho: o R1 fixa, não clica no Windows
   if (!(h && h.parte === 'conteudo' && h.j.appId === 'pcfonte' && h.j.video)) return null;
   const c = os.conteudoUV(h); // com a lupa, o ponto do Windows sob a mira é outro
   return [c.x, 1 - c.y, h.j.fonte];
@@ -851,8 +853,9 @@ function pontoPC() {
 let ultimoPontoPC = null;
 function seguirMiraPC() { // a cada quadro: o mouse do PC vai aonde se olha (só quando muda)
   const p = pontoPC(), u = ultimoPontoPC;
-  if (p && (!u || u[2] !== p[2] || Math.hypot(p[0] - u[0], p[1] - u[1]) > 0.002)) miraPC(...p);
-  ultimoPontoPC = p;
+  if (!p) ultimoPontoPC = null;
+  // compara com o último ENVIADO: um giro lento da cabeça (abaixo do limiar por quadro) também acaba movendo o mouse
+  else if (!u || u[2] !== p[2] || Math.hypot(p[0] - u[0], p[1] - u[1]) > 0.002) { miraPC(...p); ultimoPontoPC = p; }
 }
 // Voltar (R2/B do controle, Voltar do Android no headset, Esc no PC): desfaz o que está por cima; sem nada, centraliza.
 // Não fecha janelas: um toque sem querer não perde nada.
@@ -861,8 +864,8 @@ function voltar() {
   if (segurandoPC) soltarPC(); // o Windows não tem desfazer arraste: R2 solta onde está
   else if (os.movendo) os.cancelarMover();
   else if (os.menuAberto) os.fecharMenu();
+  else if (os.comLupa) os.sairLupa(); // antes do cinema: a lupa promete "R2 sai"
   else if (os.cinema) os.sairCinema();
-  else if (os.comLupa) os.sairLupa();
   else if (!$('#menu').hidden || $('#dock').classList.contains('apps-abertos')) popover(null);
   else centralizar();
 }
@@ -1078,7 +1081,7 @@ $('#apps-btn').addEventListener('click', () => popover($('#dock').classList.cont
 // ---------- métricas ----------
 // Ajuda no lugar (headset): parar a mira ~1,2 s sobre algo mostra o que o R1 faz ali. Até 3 vezes por tipo de alvo.
 const DICAS = {
-  pc: 'R1 clica no Windows · ↑↓ rola · ←→ lupa',
+  pc: () => (state.arrastarPC ? 'R1 começa a arrastar no Windows · R1 de novo solta' : 'R1 clica no Windows · ↑↓ rola · ←→ lupa'),
   barra: 'R1: mover esta janela',
   canto: 'R1: mudar o tamanho desta janela',
   fechar: 'R1: fechar a janela',
@@ -1222,7 +1225,9 @@ $('#start-sem-camera').addEventListener('click', () => {
 
 // iOS pausa a câmera ao sair do app; retoma ao voltar.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !video.srcObject) return;
+  // app minimizado: solta o botão do mouse do PC (arraste por dois toques, clique ou pinça), senão fica apertado no Windows
+  if (document.hidden) { if (segurandoPC) soltarPC(); else botaoPC('u'); return; }
+  if (!video.srcObject) return;
   video.play().catch(() => {});
   keepAwake(); // o wake lock é liberado quando a página fica oculta
 });
