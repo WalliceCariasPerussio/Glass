@@ -51,7 +51,10 @@ export function startClock() {
 }
 
 let toastTimer;
+// no headset a tela 2D não se lê (fica cortada entre os dois olhos): main.js põe aqui o aviso 3D do Glass OS
+export const avisoHeadset = { mostrar: null };
 export function toast(msg, ms = 3500) {
+  if (avisoHeadset.mostrar?.(msg, ms)) return;
   const el = $('#toast');
   el.textContent = msg;
   el.classList.add('show');

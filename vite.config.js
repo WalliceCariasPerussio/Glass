@@ -14,6 +14,6 @@ export default defineConfig({
   preview: net,
   build: {
     chunkSizeWarningLimit: 1000, // Three.js + MediaPipe num único bundle é esperado
-    rollupOptions: { input: { main: page('./index.html'), espelho: page('./espelho.html'), pc: page('./pc.html'), render: page('./render.html') } },
+    rollupOptions: { input: { main: page('./index.html'), espelho: page('./espelho.html'), pc: page('./pc.html'), render: page('./render.html'), visao: page('./visao.html') } },
   },
 });

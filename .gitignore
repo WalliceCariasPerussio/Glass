@@ -33,3 +33,4 @@ hardware/**/build/
 hardware/**/par_output/
 .verificacao-log.txt
 glass-os/.claude/
+.pio/

@@ -10,13 +10,16 @@
       "bundleIdentifier": "com.wallicecariasperussio.glassos",
       "supportsTablet": false,
       "infoPlist": {
-        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true },
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        },
         "NSCameraUsageDescription": "O Glass usa a câmera para ver suas mãos. As imagens ficam no celular.",
         "NSMotionUsageDescription": "O Glass usa os sensores de movimento para manter as janelas paradas quando você vira a cabeça.",
         "NSLocalNetworkUsageDescription": "O Glass conversa com o seu PC na rede local quando você pede."
       }
     },
     "android": {
+      "package": "com.wallicecariasperussio.glassos",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -29,7 +32,28 @@
     },
     "plugins": [
       "expo-asset",
-      ["expo-camera", { "microphonePermission": false, "recordAudioAndroid": false }]
+      [
+        "expo-camera",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "hidden": true
+        }
+      ],
+      "./plugins/controle-vr.js"
     ],
     "backgroundColor": "#000000"
   }

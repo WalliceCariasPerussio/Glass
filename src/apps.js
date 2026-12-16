@@ -203,7 +203,7 @@ export const APPS = {
     nome: 'PC', icone: 'pc', tam: [768, 640],
     iniciar: () => ({ pagina: 0 }),
     abrir: (e, os) => os.acao('listarPC'),
-    chave: (e, os) => JSON.stringify(os.info.pc),
+    chave: (e, os) => JSON.stringify([os.info.pc, os.info.headset]),
     desenhar(ui, e, os) {
       ui.limpar();
       const pc = os.info.pc;
@@ -218,14 +218,27 @@ export const APPS = {
       ui.ctx.beginPath(); ui.ctx.arc(42, 44, 8, 0, Math.PI * 2); ui.ctx.fill();
       ui.texto(pc.ok ? 'PC conectado' : 'Procurando o PC…', 60, 54, { tam: 28, peso: 600, cor: pc.ok ? COR.texto : COR.fraco });
       ui.botao(440, 14, 140, 60, '', () => os.acao('listarPC'), { icone: 'atualizar', tam: 30 });
-      ui.botao(596, 14, 150, 60, 'Mouse', () => os.acao('mouse'), { ativo: pc.mouse, icone: 'mouse', tam: 26, sensivel: true });
+      // no headset as mãos ficam pausadas (o mouse por gestos não serve): lá o botão liga o arrastar por dois toques do R1
+      if (os.info.headset) ui.botao(596, 14, 150, 60, 'Arrastar', () => os.acao('arrastarPC'), { ativo: pc.arrastar, icone: 'mouse', tam: 26, sensivel: true });
+      else ui.botao(596, 14, 150, 60, 'Mouse', () => os.acao('mouse'), { ativo: pc.mouse, icone: 'mouse', tam: 26, sensivel: true });
       const itens = [{ id: 'tela', nome: 'Tela inteira' }, ...(pc.janelas ?? [])];
-      const porPagina = 6, total = Math.max(1, Math.ceil(itens.length / porPagina));
+      // no headset (~12 px por grau no VR Box): 4 cartões maiores, miniatura grande e o nome embaixo em até 2 linhas
+      const grande = os.info.headset, porPagina = grande ? 4 : 6, total = Math.max(1, Math.ceil(itens.length / porPagina));
       e.pagina = Math.min(e.pagina, total - 1);
       itens.slice(e.pagina * porPagina, (e.pagina + 1) * porPagina).forEach((j, i) => {
-        const x = 28 + (i % 2) * 362, y = 92 + Math.floor(i / 2) * 160, w = 348, h = 148;
+        const x = 28 + (i % 2) * 362, y = 92 + Math.floor(i / 2) * (grande ? 238 : 160), w = 348, h = grande ? 226 : 148;
         ui.botao(x, y, w, h, '', () => os.acao('abrirFonte', { id: j.id, nome: j.nome }), { estilo: 'cartao', sensivel: true }); // começa a captura no Windows
         const img = j.mini && imagem(j.mini, os.sujo);
+        if (grande) {
+          if (img) ui.imagem(img, x + 14, y + 12, w - 28, 120, 14);
+          else ui.icone(j.id === 'tela' ? 'tela' : 'layout', x + w / 2, y + 72, 70, 'rgba(255,255,255,.85)');
+          ui.ctx.font = `600 30px ${FONTE}`;
+          const palavras = j.nome.split(' '), l1 = [], cabe = ui.ctx.measureText(j.nome).width <= w - 28;
+          while (!cabe && palavras.length > 1 && ui.ctx.measureText([...l1, palavras[0]].join(' ')).width <= w - 28) l1.push(palavras.shift());
+          const linhas = cabe || !l1.length ? [j.nome] : [l1.join(' '), palavras.join(' ')];
+          linhas.forEach((l, k) => ui.texto(l, x + w / 2, y + 168 + k * 36, { tam: 30, peso: 600, alinhar: 'center', max: w - 28 }));
+          return;
+        }
         if (img) ui.imagem(img, x + 10, y + 10, 160, 100, 14);
         else ui.icone(j.id === 'tela' ? 'tela' : 'layout', x + 90, y + 66, 54, 'rgba(255,255,255,.85)');
         ui.texto(j.nome, x + 184, y + 72, { tam: 24, max: w - 196 });
@@ -243,7 +256,7 @@ export const APPS = {
   sistema: {
     nome: 'Sistema', icone: 'sistema', tam: [768, 620],
     iniciar: () => ({ detalhes: false }),
-    chave: (e, os) => { const p = os.info.mira; return JSON.stringify([os.info.dof, os.info.headset, p.ligada, p.pausada, p.ms, p.confirmacao, p.estado === 'sem-sensor', os.info.sala?.estado, e.detalhes && [Math.round(os.info.fps), Math.round(os.info.trk), os.info.fovH, Math.round((os.info.sala?.dist ?? 0) * 10)]]); },
+    chave: (e, os) => { const p = os.info.mira; return JSON.stringify([os.info.dof, os.info.headset, os.info.ipd, p.ligada, p.pausada, p.ms, p.confirmacao, p.estado === 'sem-sensor', os.info.sala?.estado, e.detalhes && [Math.round(os.info.fps), Math.round(os.info.trk), os.info.fovH, Math.round((os.info.sala?.dist ?? 0) * 10)]]); },
     desenhar(ui, e, os) {
       ui.limpar();
       const i = os.info, G = (r) => Math.round((r * 180) / Math.PI);
@@ -270,6 +283,10 @@ export const APPS = {
         ui.texto(`Desenho ${Math.round(i.fps)} qps · mãos ${Math.round(i.trk)} Hz${i.sala?.dist ? ` · folha a ${i.sala.dist.toFixed(2).replace('.', ',')} m` : ''}`, 32, 516, { tam: 24, cor: COR.fraco });
       } else ui.texto(nota, 32, 498, { tam: 24, cor: COR.fraco, max: 704 });
       ui.botao(32, 544, 220, 56, e.detalhes ? 'Menos' : 'Detalhes', () => { e.detalhes = !e.detalhes; }, { tam: 24 });
+      // IPD (onde as duas imagens viram uma): ajustável já com o celular no visor, pela mira e o controle
+      ui.botao(394, 544, 110, 56, 'IPD −', () => os.acao('ipd', -1), { tam: 24 });
+      ui.texto(`${i.ipd ?? '—'} mm`, 565, 582, { tam: 24, alinhar: 'center' });
+      ui.botao(626, 544, 110, 56, 'IPD +', () => os.acao('ipd', 1), { tam: 24 });
     },
   },
 };

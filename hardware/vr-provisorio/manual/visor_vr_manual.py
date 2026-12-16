@@ -6,7 +6,7 @@ plana para o olho) -> olho. Sem espelhos: a imagem não é refletida. Segura-se 
 Gera (nesta pasta):
   visor_vr_manual.stl     -> peça única, já na posição de impressão (rosto na mesa, sem suportes)
   aneis_lente.stl         -> 4 anéis de 1 mm: aproximam a lente da tela se a focal medida der menos de 45 mm
-  optica_vr_direto.json   -> parâmetros que o app usa no perfil VR direto (src/perfis.js), iguais aos desta peça
+  optica_vr_direto.json   -> parâmetros ópticos desta peça (o app hoje usa o VR Box/Cardboard v1 no perfil VR direto)
 Uso: python visor_vr_manual.py   (meça a focal e a espessura da lente ao receber; ajuste FOCAL/LENTE_ESP e rode de novo)
 
 Coordenadas (mm): x = direita, y = cima, z = do rosto para o celular. z = 0 é a face plana onde o EVA é colado.

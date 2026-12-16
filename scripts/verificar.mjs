@@ -60,7 +60,7 @@ function verBundle() {
 
 // ---------- SIMULAÇÃO ----------
 rodar('unidade do projeto (npm test)', 'npm test');
-rodar('ponte do app Glass OS (glass-os/tests)', 'node --test glass-os/tests/');
+rodar('ponte do app Glass OS (glass-os/tests)', 'node --test glass-os/tests/ponte.test.mjs'); // arquivo, não pasta: o Node 22 não aceita pasta
 rodar('geometria do headset (hardware/holokit_caseiro.py)', 'python hardware/holokit_caseiro.py', { ler: (s, st) => ({ resumo: st === 0 ? 'checagens de luz, óculos e encaixe ok' : 'falhou', detalhe: st === 0 ? [] : s.trim().split('\n').slice(-3) }) });
 rodar('geometria da tampa VR (hardware/tampa_vr.py)', 'python tampa_vr.py', { cwd: join(raiz, 'hardware'), ler: (s, st) => ({ resumo: st === 0 ? 'luz bloqueada, folga e câmera ok' : 'falhou', detalhe: st === 0 ? [] : s.trim().split('\n').slice(-3) }) });
 rodar('geometria do visor VR de mão (hardware/vr-provisorio/manual)', 'python visor_vr_manual.py', { cwd: join(raiz, 'hardware/vr-provisorio/manual'), ler: (s, st) => ({ resumo: st === 0 ? s.trim().split('\n').at(-1) : 'falhou', detalhe: st === 0 ? [] : s.trim().split('\n').slice(-3) }) });

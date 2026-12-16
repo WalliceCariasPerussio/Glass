@@ -211,6 +211,8 @@ test('modo estéreo experimental liga e desliga', async ({ page }, info) => {
   await expect(page.locator('#ipd')).toHaveText('65 mm');
   await page.click('#stereo-bar [data-act="stereo"]');
   await expect(page.locator('body')).not.toHaveClass(/stereo/);
+  await page.reload(); // o ajuste de onde as imagens se juntam fica salvo no aparelho
+  await expect(page.locator('#ipd')).toHaveText('65 mm');
 });
 
 test('Glass OS sem PC: início, duas janelas, mover, redimensionar, cinema, à frente, centralizar e reabrir', async ({ page }, info) => {
@@ -527,4 +529,25 @@ test('headset: pinça com as duas mãos por 1 s recentraliza a cabeça', { tag: 
   await page.evaluate(() => window.play([...Array(6).fill([[300, 400, false], [900, 400, false]]), ...Array(36).fill([[300, 400, true], [900, 400, true]])]));
   await sensor(40);
   expect(await giro()).toBeLessThan(0.05); // a direção de agora virou a "frente"
+});
+
+test('headset: "Voltar" (botão B do controle do VR Box) centraliza e não sai do Glass', { tag: '@desktop' }, async ({ page }) => {
+  await setupHands(page);
+  const url = page.url();
+  await page.click('#dock [data-act="stereo"]');
+  const giro = () => page.evaluate(() => Math.abs(glass.scene3d.getEstado().cabeca[1]));
+  const sensor = (alpha) => page.evaluate((a) => dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: a, beta: 90, gamma: 0 })), alpha);
+  await sensor(0);
+  await sensor(40);
+  expect(await giro()).toBeGreaterThan(0.25);
+  await page.keyboard.press('Escape'); // pedido de fechar: o mesmo caminho do Voltar do Android
+  await expect.poll(async () => { await sensor(40); return giro(); }).toBeLessThan(0.05);
+  for (const alpha of [80, 120]) { // Voltar seguido, sem tocar na tela: continua centralizando, sem sair
+    await sensor(alpha);
+    expect(await giro()).toBeGreaterThan(0.25);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => { await sensor(alpha); return giro(); }).toBeLessThan(0.05);
+  }
+  await expect(page.locator('body')).toHaveClass(/stereo/);
+  expect(page.url()).toBe(url);
 });

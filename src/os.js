@@ -8,7 +8,7 @@
 // Ponteiros: toque/mouse/mão (raio da câmera pelo ponto da tela) ou olhar (centro da visão, no headset) + pinça.
 import {
   Group, Mesh, PlaneGeometry, RingGeometry, MeshBasicMaterial, ShaderMaterial, CanvasTexture, VideoTexture, SRGBColorSpace,
-  LinearMipmapLinearFilter, LinearFilter, RepeatWrapping, Raycaster, Ray, Vector2, Vector3, Euler, MathUtils,
+  LinearMipmapLinearFilter, LinearFilter, RepeatWrapping, Raycaster, Ray, Vector2, Vector3, Vector4, Euler, MathUtils,
 } from 'three';
 import { APPS, FONTE, criarUI } from './apps.js';
 import { CORES, desenharIcone } from './icones.js';
@@ -30,11 +30,11 @@ export const OS = {
 export const angulos = (d) => ({ yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(MathUtils.clamp(d.y, -1, 1)) });
 export const difAng = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export const meiaAng = (j) => Math.atan(j.w / 2 / j.dist);
-// largura padrão: ~60% do campo de visão real, no máximo 40° de largura e 24° de altura (a barra de mover
-// fica acima do dock, que está 22° abaixo dos olhos)
-export const larguraPadrao = (fov, aspecto = 9 / 16, dist = OS.DIST) => Math.min(
-  2 * dist * Math.tan(Math.min(0.6 * fov.h, G(40)) / 2),
-  (2 * dist * Math.tan(Math.min(0.6 * fov.v, G(24)) / 2)) / aspecto,
+// largura padrão: ~60% do campo de visão real, no máximo 40° × 24° na tela do celular (a barra fica acima do dock da
+// página). No headset 50° × 34°: grande para ler no VR Box (~12 px por grau); lá o dock 3D se ajusta abaixo das janelas.
+export const larguraPadrao = (fov, aspecto = 9 / 16, dist = OS.DIST, headset = false) => Math.min(
+  2 * dist * Math.tan(Math.min(0.6 * fov.h, G(headset ? 50 : 40)) / 2),
+  (2 * dist * Math.tan(Math.min(0.6 * fov.v, G(headset ? 34 : 24)) / 2)) / aspecto,
 );
 // cinema: na linha dos olhos, a maior largura que cabe em 92% do campo de visão horizontal e na vertical
 // com 6° de folga em cima e embaixo (a barra com ⛶ para sair continua à vista)
@@ -94,8 +94,8 @@ function iconeDock(it) {
   x.fillStyle = g; x.beginPath(); x.arc(80, 66, 58, 0, Math.PI * 2); x.fill();
   x.lineWidth = 2.5; x.strokeStyle = 'rgba(255,255,255,.35)'; x.stroke();
   desenharIcone(x, it.icone, 80, 66, 60);
-  x.font = `600 25px ${FONTE}`; x.textAlign = 'center'; x.fillStyle = '#fff'; // sem shadowBlur: caro no canvas da GPU
-  x.fillText(it.nome, 80, 166, 156);
+  x.font = `600 31px ${FONTE}`; x.textAlign = 'center'; x.fillStyle = '#fff'; // sem shadowBlur: caro no canvas da GPU
+  x.fillText(it.nome, 80, 170, 158);
   return textura(c);
 }
 const RAIO = 0.045, SOMBRA = 0.03; // raio dos cantos (fração do lado menor) e margem da sombra (m)
@@ -107,6 +107,7 @@ const fundoVidro = { value: null }, temFundo = { value: 0 };
 const VIDRO_VERT = `varying vec2 vUv; varying vec3 vPos;
 void main() { vUv = uv; vec4 m = modelMatrix * vec4(position, 1.0); vPos = m.xyz; gl_Position = projectionMatrix * viewMatrix * m; }`;
 const VIDRO_FRAG = `uniform sampler2D fundo, conteudo; uniform float temFundo, temConteudo, raio, margem, brilho, opacidade; uniform vec2 tam;
+uniform vec4 recorte; // lupa das janelas do PC: parte do conteúdo mostrada (início xy, tamanho zw; inteiro = 0,0,1,1)
 varying vec2 vUv; varying vec3 vPos;
 void main() {
   vec2 p = (vUv - 0.5) * tam, q = abs(p) - (tam * 0.5 - margem - raio);
@@ -118,7 +119,7 @@ void main() {
   vec3 cor = mix(vec3(0.11, 0.12, 0.14), bg * 0.45, 0.5 * temFundo) + 0.03 + 0.04 * alto;
   cor += (1.0 - smoothstep(0.0, 0.0035, -d)) * (0.08 + 0.22 * alto + 0.4 * brilho); // borda de luz (mais forte em cima)
   // conteúdo da janela (canvas do app ou vídeo do PC) no mesmo plano: uma camada a menos para a GPU desenhar e misturar
-  vec4 c = texture2D(conteudo, p / (tam - 2.0 * margem) + 0.5) * temConteudo;
+  vec4 c = texture2D(conteudo, recorte.xy + (p / (tam - 2.0 * margem) + 0.5) * recorte.zw) * temConteudo;
   cor = mix(cor, c.rgb, c.a);
   float dentro = 1.0 - smoothstep(-fwidth(d), fwidth(d), d);
   vec4 vidro = vec4(cor, max(mix(0.8, 1.0, temFundo), c.a));
@@ -134,6 +135,7 @@ function vidroMat() {
     uniforms: {
       fundo: fundoVidro, temFundo, conteudo: { value: null }, temConteudo: { value: 0 },
       tam: { value: new Vector2(1, 1) }, raio: { value: 0.03 }, margem: { value: SOMBRA }, brilho: { value: 0 }, opacidade: { value: 1 },
+      recorte: { value: new Vector4(0, 0, 1, 1) },
     },
     vertexShader: VIDRO_VERT, fragmentShader: VIDRO_FRAG, transparent: true, depthWrite: false,
   });
@@ -183,7 +185,7 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
   const raios = new Map(); // última direção de cada ponteiro (id → { d, t }): mover sem pinça segue o ponteiro
   let movendo = null, ultimoCliqueMao = { k: null, t: -1e9 };
   const TRAVA_MS = 450; // trava contra cliques repetidos da mão (pinça trêmula) no mesmo controle
-  let cinema = null, yawCabeca = 0, dockYaw = 0, dockAlvo = 0, seq = 0, salvarT = null, tAnterior = performance.now();
+  let cinema = null, yawCabeca = 0, dockYaw = 0, dockAlvo = 0, dockPitch = OS.DOCK_PITCH, dockAberto = false, bordaDesde = 0, seq = 0, salvarT = null, tAnterior = performance.now();
   const cab = { yaw: 0, pitch: 0 }; // rumo e inclinação da cabeça no último quadro (Acompanhar)
   // o que os dois olhos veem (ângulos na cabeça): scene.js preenche info.vista; sem ela, o campo da câmera
   const regiao = () => info.vista ?? { l: -info.fovH / 2, r: info.fovH / 2, b: -info.fovV / 2, t: info.fovV / 2 };
@@ -280,7 +282,7 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     }
     const def = appId === 'pcfonte' ? videoApp(nome ?? fonte) : APPS[appId];
     if (!def) return null;
-    const largura = w ?? larguraPadrao({ h: info.fovH, v: info.fovV }, def.tam[1] / def.tam[0]);
+    const largura = w ?? larguraPadrao({ h: info.fovH, v: info.fovV }, def.tam[1] / def.tam[0], OS.DIST, info.headset);
     const outras = fixas().map((j) => j.alvo); // as que acompanham estão na vista, não no mundo
     const pos = yaw != null ? { yaw, pitch: pitch ?? OS.PITCH_INICIAL, dist: dist ?? OS.DIST }
       : aoLado ? { yaw: rumoLivre(outras, yawCabeca, OS.PITCH_INICIAL, Math.atan(largura / 2 / OS.DIST)), pitch: OS.PITCH_INICIAL, dist: OS.DIST }
@@ -324,8 +326,31 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     }) : null;
     j.p.vidro.material.uniforms.conteudo.value = j.vtex ?? j.tex; // cantos redondos vêm do vidro
     j.video = video;
+    if (!video) { j.lupa = null; recortar(j); }
     marcar();
     j.encaixar = !!video; // no 1º quadro: a proporção real do vídeo pode pedir uma largura menor (cabe na altura)
+  }
+
+  // ----- lupa das janelas do PC: no VR Box (~12 px por grau) o texto do Windows fica pequeno demais -----
+  const NIVEIS_LUPA = [1, 1.5, 2, 3];
+  // ponto do conteúdo (0–1, origem embaixo à esquerda, como a textura) sob um alvo, contando a lupa
+  const conteudoUV = (h) => { const l = h.j.lupa; return l ? { x: l.cx + (h.uv.x - 0.5) / l.z, y: l.cy + (h.uv.y - 0.5) / l.z } : { x: h.uv.x, y: h.uv.y }; };
+  function recortar(j) {
+    const l = j.lupa, r = j.p.vidro.material.uniforms.recorte.value;
+    if (!l) return void r.set(0, 0, 1, 1);
+    const m = 0.5 / l.z;
+    l.cx = MathUtils.clamp(l.cx, m, 1 - m); l.cy = MathUtils.clamp(l.cy, m, 1 - m);
+    r.set(l.cx - m, l.cy - m, 1 / l.z, 1 / l.z);
+  }
+  // passo +1 aproxima, −1 afasta; entra centrada onde a mira está. Devolve o aumento (null fora de janela de vídeo)
+  function lupa(j, passo) {
+    if (!j?.video) return null;
+    const z0 = j.lupa?.z ?? 1, z = NIVEIS_LUPA[MathUtils.clamp(NIVEIS_LUPA.indexOf(z0) + passo, 0, NIVEIS_LUPA.length - 1)];
+    if (z === z0) return z;
+    const h = hovers.get('olhar'), c = h?.j === j && h.parte === 'conteudo' ? conteudoUV(h) : { x: j.lupa?.cx ?? 0.5, y: j.lupa?.cy ?? 0.5 };
+    j.lupa = z > 1 ? { z, cx: c.x, cy: c.y } : null;
+    recortar(j); marcar();
+    return z;
   }
 
   // ----- modo cinema: uma janela grande à frente, as outras somem; sair volta ao layout anterior -----
@@ -375,6 +400,7 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
   const dock = new Group();
   raiz.add(dock);
   const itensDock = [...Object.entries(APPS).map(([id, a]) => ({ id, icone: a.icone, nome: a.nome })),
+    { id: '#realidade', icone: 'camera', nome: 'Realidade' }, // alterna a câmera (Realidade) e o último mundo
     { id: '#frente', icone: 'frente', nome: 'À frente' }, { id: '#mira', icone: 'mira', nome: 'Mira' }]; // Mira: pausa/retoma sem mãos
   const bandeja = new Mesh(PLANO, vidroMat()); // base de vidro que agrupa os ícones
   ajustarVidro(bandeja, itensDock.length * 0.056 + 0.012, 0.068, 0.03);
@@ -462,10 +488,14 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     marcar();
   }
   const fecharMenu = () => { if (menu.visible) { menu.visible = false; marcar(); } };
+  // largura angular do dock em tamanho 1; ele cresce até ocupar 80% do campo do visor (VR Box, 80°: ~2×, nomes
+  // legíveis a ~12 px/grau). No HoloKit (~37°) já ocupa quase tudo e fica como está.
+  const larguraDock = 2 * Math.atan((itensDock.length * 0.056 + 0.012) / 2 / OS.DOCK_DIST);
   function posicionarDock() {
-    eTmp.set(OS.DOCK_PITCH, dockYaw, 0, 'YXZ');
+    eTmp.set(dockPitch, dockYaw, 0, 'YXZ');
     dock.position.set(0, 0, -OS.DOCK_DIST).applyEuler(eTmp);
     dock.rotation.copy(eTmp);
+    dock.scale.setScalar(MathUtils.clamp((0.8 * info.fovH) / larguraDock, 1, 2.2));
   }
 
   // mira do olhar (só no headset): um anel no centro da visão, encosta no que está sendo olhado
@@ -547,18 +577,26 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
   raiz.add(botaoPalma);
   let palma = null; // { dir, progresso, pronto } enquanto a palma está à vista
   // aviso curto no headset (lá a tela do celular não está à vista): uma pílula de texto abaixo do centro, presa à vista
-  const [cAviso, xAviso] = tela(1024, 112), texAviso = textura(cAviso);
+  // Letra de ~1,2° de altura (o VR Box tem ~12 px por grau e o usuário usa óculos); até duas linhas.
+  const [cAviso, xAviso] = tela(1024, 200), texAviso = textura(cAviso);
   const aviso3d = new Mesh(PLANO, new MeshBasicMaterial({ map: texAviso, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
   Object.assign(aviso3d, { visible: false, renderOrder: 999 });
-  aviso3d.scale.set(0.36, 0.036 * 1.1, 1);
+  aviso3d.scale.set(0.56, 0.56 * (200 / 1024), 1);
   raiz.add(aviso3d);
   let avisoAte = 0;
   function aviso(texto, ms = 3500) {
-    xAviso.clearRect(0, 0, 1024, 112);
-    xAviso.fillStyle = 'rgba(24,26,31,.88)'; xAviso.beginPath(); xAviso.roundRect(4, 4, 1016, 104, 52); xAviso.fill();
+    xAviso.clearRect(0, 0, 1024, 200);
+    xAviso.font = `600 52px ${FONTE}`;
+    const linhas = [''];
+    for (const p of String(texto).split(' ')) { // quebra em palavras; o que passar da 2ª linha é comprimido nela
+      const l = linhas.length - 1, t = linhas[l] ? `${linhas[l]} ${p}` : p;
+      if (xAviso.measureText(t).width > 960 && linhas[l] && linhas.length < 2) linhas.push(p); else linhas[l] = t;
+    }
+    const h = linhas.length * 66 + 30, y0 = (200 - h) / 2;
+    xAviso.fillStyle = 'rgba(24,26,31,.9)'; xAviso.beginPath(); xAviso.roundRect(4, y0, 1016, h, 36); xAviso.fill();
     xAviso.lineWidth = 3; xAviso.strokeStyle = 'rgba(255,255,255,.25)'; xAviso.stroke();
-    xAviso.font = `600 40px ${FONTE}`; xAviso.fillStyle = '#fff'; xAviso.textAlign = 'center'; xAviso.textBaseline = 'middle';
-    xAviso.fillText(texto, 512, 58, 970);
+    xAviso.fillStyle = '#fff'; xAviso.textAlign = 'center'; xAviso.textBaseline = 'middle';
+    linhas.forEach((l, i) => xAviso.fillText(l, 512, y0 + 15 + 33 + i * 66, 980));
     texAviso.needsUpdate = true;
     avisoAte = performance.now() + ms;
     marcar();
@@ -573,7 +611,16 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     if (menu.visible) objs.push(fundoMenu, ...menuHits);
     if (confirmar3d.visible) objs.push(confirmar3d);
     const h = ray.intersectObjects(objs, false)[0];
-    return h ? { ...h.object.userData, uv: h.uv, dist: h.distance } : null;
+    return h ? { ...h.object.userData, uv: h.uv, dist: h.distance, ponto: ray.ray.direction.clone() } : null;
+  }
+  // Mira da cabeça: um tremor ao apertar o botão não troca o alvo. Se a mira escorrega para o vazio (ou para uma parte da
+  // mesma janela sem botão) a menos de 0,6° de onde acertou o alvo por último, ele fica. Outro alvo na mira ganha na hora
+  // (menu que abriu na frente, botão vizinho); no vídeo das janelas do PC não vale: lá a mira é o mouse do Windows.
+  const semBotao = (h, h0) => !h || (h.j === h0.j && h.parte === 'conteudo' && !h.j.video && botaoEmXY(h.j, pixel(h)) < 0);
+  function alvoEstavel(id, raio) {
+    const h = alvo(raio), h0 = hovers.get(id);
+    if (id !== 'olhar' || !h0?.ponto || (h0.parte === 'conteudo' && (h0.j.video || botaoEmXY(h0.j, pixel(h0)) < 0))) return h;
+    return semBotao(h, h0) && raio.direction.angleTo(h0.ponto) < G(0.6) ? h0 : h;
   }
   const pixel = (h) => [h.uv.x * h.j.canvas.width, (1 - h.uv.y) * h.j.canvas.height];
   const dirCentro = (a) => vTmp.set(0, 0, -1).applyEuler(eTmp.set(a.pitch, a.yaw, 0, 'YXZ')).clone();
@@ -585,12 +632,12 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     if (tipo === 'down' && movendo) { terminarMover(alvo(raio)?.item !== '#cancelar'); return true; } // toque/pinça: fixa (ou cancela no Cancelar)
     if (tipo === 'move') {
       if (c) { arrastar(c, raio); return true; }
-      const h = alvo(raio);
+      const h = alvoEstavel(id, raio);
       hovers.set(id, h);
       return !!h;
     }
     if (tipo === 'down') {
-      const h = alvo(raio);
+      const h = alvoEstavel(id, raio);
       hovers.set(id, h);
       if (!h) return false;
       const cap = { ...h, a0: angulos(raio.direction), id };
@@ -651,26 +698,29 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
   }
 
   // ----- mover sem pinça: selecionar a barra (permanência), mover com o ponteiro, parar para fixar; cancelar volta -----
-  function iniciarMover(j, id) {
+  // tamanho: em vez do lugar, a largura segue o ponteiro (mais longe do centro da janela = maior), como pelos cantos
+  function iniciarMover(j, id, tamanho = false) {
     const r = id === 'olhar' ? { d: raioOlhar.direction } : raios.get(id);
     if (!r || !janelas.includes(j)) return;
     if (cinema) sairCinema();
     const agora = performance.now();
-    movendo = { j, id, v0: { ...j.alvo }, a0: angulos(r.d), ancora: { t: agora, d: r.d.clone() }, moveu: false, progresso: 0 };
+    movendo = { j, id, tamanho, v0: { ...j.alvo }, a0: angulos(r.d), ancora: { t: agora, d: r.d.clone() }, moveu: false, progresso: 0 };
+    if (tamanho) movendo.ang0 = Math.max(r.d.angleTo(dirCentro(j.alvo)), 1e-3);
     if (j.seguir) Object.assign(movendo, { rel0: paraCabeca(j.alvo, cab), ptr0: paraCabeca(angulos(r.d), cab), cab0: { ...cab } });
     marcar();
-    aoAcao('mover', { ativo: true });
+    aoAcao('mover', { ativo: true, tamanho });
   }
   function terminarMover(confirmar) {
     if (!movendo) return;
-    const { j, v0 } = movendo;
+    const { j, v0, tamanho } = movendo;
+    if (!confirmar && janelas.includes(j)) j.alvo.w = v0.w; // cancelado: o tamanho de antes também
     if (j.seguir) { if (confirmar && movendo.rel && janelas.includes(j)) fixarLugar(j, movendo.rel); } // cancelar: o lugar de antes
     else if (!confirmar && janelas.includes(j)) Object.assign(j.alvo, { yaw: v0.yaw, pitch: v0.pitch });
     else ancorar(j);
     movendo = null;
     pulso = performance.now();
     salvar(); marcar();
-    aoAcao('mover', { ativo: false, confirmado: confirmar });
+    aoAcao('mover', { ativo: false, confirmado: confirmar, tamanho });
   }
   function passoMover(agora, sensorOk) {
     const m = movendo, r = m.id === 'olhar' ? (mira.visible && sensorOk ? { d: raioOlhar.direction, t: agora } : null) : raios.get(m.id);
@@ -678,7 +728,8 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     // ponteiro fora da cena (sobre o Cancelar da tela) ou sobre o Cancelar do dock: a janela espera parada
     if (agora - r.t > 150 || hovers.get(m.id)?.item === '#cancelar') { m.ancora = { t: agora, d: r.d.clone() }; m.progresso = 0; return; }
     const a = angulos(r.d);
-    if (m.rel0) m.rel = relArraste(m, r.d);
+    if (m.tamanho) m.j.alvo.w = MathUtils.clamp(m.v0.w * (Math.tan(r.d.angleTo(dirCentro(m.j.alvo))) / Math.tan(m.ang0)), 0.12, 2.5);
+    else if (m.rel0) m.rel = relArraste(m, r.d);
     else {
       m.j.alvo.yaw = m.v0.yaw + difAng(a.yaw, m.a0.yaw);
       m.j.alvo.pitch = MathUtils.clamp(m.v0.pitch + (a.pitch - m.a0.pitch), G(-70), G(70));
@@ -698,10 +749,11 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     perm.marcarAcionado(k, t); duas.bloquear(k, t); // pinça, toque, tecla e confirmação nunca acionam o mesmo controle duas vezes
     if (c.item === '#confirmar') return confirmarPendente();
     if (c.item === '#cancelar') return terminarMover(false);
-    if (c.parte === 'mover') return iniciarMover(c.j, c.id);
+    if (c.parte === 'mover' || c.parte === 'tamanho') return iniciarMover(c.j, c.id, c.parte === 'tamanho');
     if (c.item === '#mira') return aoAcao('mira');
     if (c.item === '#fundo') return; // fundo do menu: segura o clique
     if (c.parte === 'menu') { fecharMenu(); return abrir(c.item); } // escolher um app recolhe o menu
+    if (c.item === '#realidade') return aoAcao('realidade');
     if (c.item) return c.item === '#frente' ? api.trazerFrente() : abrir(c.item);
     if (c.parte === 'fechar') return fechar(c.j);
     if (c.parte === 'cinema') return alternarCinema(c.j);
@@ -711,7 +763,7 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
 
   // ----- permanência: o que está sob a mira e se pode ser acionado assim -----
   const botaoEmXY = (j, xy) => j.ui.botoes.findIndex((b) => xy[0] >= b.x && xy[0] <= b.x + b.w && xy[1] >= b.y && xy[1] <= b.y + b.h);
-  const chaveDe = (c) => (c.item ? `${c.parte === 'menu' ? 'menu' : 'dock'}|${c.item}` : c.parte === 'conteudo' ? `${c.j.id}|${botaoEmXY(c.j, c.xy)}` : `${c.j.id}|${c.parte === 'mover' ? 'barra' : c.parte}`);
+  const chaveDe = (c) => (c.item ? `${c.parte === 'menu' ? 'menu' : 'dock'}|${c.item}` : c.parte === 'conteudo' ? `${c.j.id}|${botaoEmXY(c.j, c.xy)}` : `${c.j.id}|${{ mover: 'barra', tamanho: c.canto }[c.parte] ?? c.parte}`);
   // Só controles do próprio Glass: botões dos apps (menos os marcados sensíveis), itens do dock e o cinema.
   // Mover, redimensionar, fechar e o vídeo das janelas do PC ficam só com pinça ou toque (nada vai ao Windows sozinho).
   function alvoPermanencia(h, id = 'olhar') {
@@ -727,6 +779,8 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     if (h.parte === 'cinema') return { chave: `${j.id}|cinema`, elegivel: true, clique: { j, parte: 'cinema' } };
     if (h.parte === 'seguir') return { chave: `${j.id}|seguir`, elegivel: true, clique: { j, parte: 'seguir' } };
     if (h.parte === 'barra') return { chave: `${j.id}|barra`, elegivel: true, clique: { j, parte: 'mover', id } }; // mover sem pinça
+    // canto: o tamanho sem pinça, só por confirmação explícita (toque, tecla, controle), nunca parado sobre ele
+    if (h.parte.startsWith('canto')) return { chave: `${j.id}|${h.parte}`, elegivel: false, clique: { j, parte: 'tamanho', canto: h.parte, id } };
     if (h.parte === 'fechar') return { chave: `${j.id}|fechar`, elegivel: false, clique: { j, parte: 'fechar' } }; // só por confirmação explícita
     if (h.parte !== 'conteudo' || j.video) return { chave: `${j.id}|${h.parte}`, elegivel: false };
     const xy = pixel(h), i = botaoEmXY(j, xy);
@@ -768,13 +822,32 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     marcado = false;
     const dockAnda = Math.abs(difAng(dockAlvo, dockYaw)) > 1e-4;
     dockYaw += difAng(dockAlvo, dockYaw) * k(0.3);
+    // No headset o dock fica abaixo da barra (mover, fechar…) da janela fixa mais baixa, nunca na frente do que se pega
+    // para arrastar, e só aparece quando a mira chega nele (some um pouco acima: sem piscar na borda).
+    const meiaDock = Math.atan((0.034 * dock.scale.x) / OS.DOCK_DIST);
+    let topoDock = OS.DOCK_PITCH + meiaDock;
+    for (const j of janelas) {
+      if (!j.seguir && j.grupo.visible) topoDock = Math.min(topoDock, j.v.pitch - Math.atan((j.v.w * j.aspecto / 2 + 0.05) / j.v.dist) - G(2));
+    }
+    dockPitch += (Math.max(G(-40), topoDock - meiaDock) - dockPitch) * k(0.3); // nunca baixo demais para o pescoço
     posicionarDock();
 
     // a mira (só destaca) aparece no headset e, se ligada, também na tela única (celular na mão, com os sensores)
     const pm = info.mira, sensorOk = agora - pm.sensorT <= PERM.SENSOR_MS;
     mira.visible = (info.headset || pm.ligada) && !pm.maoAtiva;
     if (!mira.visible) hovers.delete('olhar');
-    dock.visible = info.headset && !cinema; // fora do headset o dock é o da tela
+    // lupa: olhar perto da borda da janela desloca a vista para lá (até meia vista por segundo); o miolo fica parado
+    const hl = mira.visible ? hovers.get('olhar') : null;
+    const naBorda = hl?.parte === 'conteudo' && hl.j.lupa && Math.max(Math.abs(hl.uv.x - 0.5), Math.abs(hl.uv.y - 0.5)) > 0.25;
+    if (!naBorda) bordaDesde = agora;
+    else if (agora - bordaDesde > 300) { // 0,3 s na borda: ler perto dela não desloca nada sem querer
+      const l = hl.j.lupa, vel = (o) => (Math.sign(o) * Math.max(0, Math.abs(o) - 0.25)) / 0.25 * (0.5 / l.z);
+      l.cx += vel(hl.uv.x - 0.5) * dt; l.cy += vel(hl.uv.y - 0.5) * dt;
+      recortar(hl.j); mudou = true;
+    }
+    // fora do headset o dock é o da tela
+    if (cab.pitch < dockPitch + meiaDock + G(2)) dockAberto = true; else if (cab.pitch > dockPitch + meiaDock + G(6)) dockAberto = false;
+    dock.visible = info.headset && !cinema && dockAberto;
     if (dock.visible && !dockHits[0].material.map) dockHits.forEach((m, i) => { m.material.map = iconeDock(itensDock[i] ?? itemCancelar); m.material.needsUpdate = true; });
     cancelar3d.visible = !!movendo;
     if (mira.visible) {
@@ -848,7 +921,8 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
           const rel = (c ?? movendo).rel ?? (c ?? movendo).rel0, sg = Math.min(j.seguir.s, escalaQueCabe(tam, reg.l, reg.r, reg.b, reg.t));
           p = limitar(rel, extensao(tam, sg), reg); j.seguir.sv = sg;
         } else {
-          const r = passoSeguir(j.seguir, paraCabeca(j.alvo, cab), { reg, tam, dt, apontada: hAtivo?.j === j });
+          if (hAtivo?.j === j) j.apontadaT = agora; // apontada até 0,4 s depois de sair: na borda não alterna seguir/parar
+          const r = passoSeguir(j.seguir, paraCabeca(j.alvo, cab), { reg, tam, dt, apontada: agora - (j.apontadaT ?? -1e9) < 400 });
           j.seguir.indo = r.indo; j.seguir.sv = r.s; p = r;
           if (r.indo) mudou = true;
         }
@@ -869,7 +943,7 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
       if (j.video?.videoWidth) {
         j.aspecto = j.video.videoHeight / j.video.videoWidth;
         if (j.encaixar) {
-          j.encaixar = false; j.alvo.w = Math.min(j.alvo.w, larguraPadrao({ h: info.fovH, v: info.fovV }, j.aspecto));
+          j.encaixar = false; j.alvo.w = Math.min(j.alvo.w, larguraPadrao({ h: info.fovH, v: info.fovV }, j.aspecto, OS.DIST, info.headset));
         }
       }
       montar(j);
@@ -919,14 +993,16 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     }
     for (const m of [...dockHits, ...menuHits]) {
       const u = m.userData, igual = (x) => x.item === u.item && x.parte === u.parte;
-      const alvoS = presos.some(igual) ? 0.9 : sob.some(igual) ? 1.15 : 1;
+      // item do dock sob a mira cresce mais e vem à frente dos vizinhos: é o que se lê, no centro nítido da lente
+      const alvoS = presos.some(igual) ? 0.9 : sob.some(igual) ? (u.parte === 'dock' ? 1.5 : 1.15) : 1;
       if (m.parent.visible && Math.abs(alvoS - u.s) > 1e-3) mudou = true;
       u.s += (alvoS - u.s) * k(0.05);
       m.scale.set(u.w * u.s, u.h * u.s, 1);
+      if (u.parte === 'dock') m.position.z = Math.max(0, u.s - 1) * 0.03;
     }
     aviso3d.visible = info.headset && agora < avisoAte;
     if (aviso3d.visible) {
-      const d = daCabeca({ x: 0, y: G(-11) }, cab);
+      const d = daCabeca({ x: 0, y: G(-7) }, cab); // perto do centro nítido da lente, sem cobrir a mira
       aviso3d.position.set(0, 0, -0.9).applyEuler(eTmp.set(d.pitch, d.yaw, 0, 'YXZ'));
       aviso3d.rotation.copy(eTmp);
       aviso3d.material.opacity = Math.min(1, (avisoAte - agora) / 400);
@@ -977,6 +1053,10 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     // menu de apps (palma): abre à frente ou fecha; escolher um app também fecha
     menu, alternarMenu: () => (menu.visible ? fecharMenu() : abrirMenu()), fecharMenu,
     get menuAberto() { return menu.visible; },
+    lupa, conteudoUV,
+    get comLupa() { return janelas.some((j) => j.lupa); },
+    sairLupa() { for (const j of janelas) if (j.lupa) { j.lupa = null; recortar(j); } marcar(); },
+    get olharSobre() { return (mira.visible && hovers.get('olhar')) || null; }, // { j, parte, uv } sob a mira da cabeça
     // botão junto à palma: { dir (Vector3), progresso, pronto } ou null
     setPalma(p) {
       if (!p && !palma) return;
@@ -1020,7 +1100,7 @@ export function createOS(cena, { aoAcao = () => {}, chave = 'glass.os' } = {}) {
     confirmar, // Espaço/Enter ou botão Confirmar: aciona o que o ponteiro ativo destaca
     get confirmar3d() { return confirmar3d; },
     get pendente() { return pendenteAlvo?.chave ?? null; },
-    get movendo() { return movendo && { app: movendo.j.appId, id: movendo.id, progresso: movendo.progresso }; },
+    get movendo() { return movendo && { app: movendo.j.appId, id: movendo.id, progresso: movendo.progresso, tamanho: movendo.tamanho }; },
     layoutInicial() {
       [...janelas].forEach(fechar);
       for (const id of OS.LAYOUT_INICIAL) abrir(id, { aoLado: true });

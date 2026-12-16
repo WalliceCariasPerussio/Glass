@@ -19,3 +19,14 @@ test('arquivo em pedaços: base64 válido em cada um, último marcado, junta igu
   assert.deepEqual(Buffer.concat(p.map((x) => Buffer.from(x.parte, 'base64'))), dados);
   assert.deepEqual(pedacos(''), [{ parte: '', fim: true }]); // arquivo vazio ainda termina
 });
+
+test('plugin do controle do VR Box: entra uma vez no MainActivity.kt, com imports e os desvios de evento', async () => {
+  const { injetar } = (await import('../plugins/controle-vr.js')).default;
+  const base = 'package x\n\nimport android.os.Build\nimport android.os.Bundle\n\nclass MainActivity : ReactActivity() {\n  fun a() {}\n}\n';
+  const k = injetar(base);
+  assert.equal(injetar(k), k, 'idempotente: prebuild de novo não duplica');
+  for (const s of ['import android.view.KeyEvent', 'override fun dispatchKeyEvent', 'override fun dispatchTouchEvent', 'override fun dispatchGenericMotionEvent', '"controleVR"']) assert.ok(k.includes(s), s);
+  assert.equal(k.match(/import android\.os\.Build/g).length, 1, 'import repetido');
+  assert.ok(k.trimEnd().endsWith('}') && k.indexOf('fun a()') < k.indexOf('dispatchKeyEvent'), 'métodos dentro da classe');
+  assert.throws(() => injetar('class X {}'), /Bundle/);
+});

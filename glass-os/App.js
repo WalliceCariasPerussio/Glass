@@ -3,8 +3,8 @@
 // O motor (janelas espaciais, mundos, mãos com MediaPipe, estéreo) é o app web do projeto, embutido num WebView:
 // o Expo Go não traz módulos nativos de visão computacional nem WebRTC, e o WKWebView do iOS traz os dois.
 // Gerado por `npm run motor` na pasta de cima (motor/motor.js e assets/motor/).
-import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { DeviceEventEmitter, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { WebView } from 'react-native-webview';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -24,13 +24,28 @@ export default function App() {
   const [semCamera, setSemCamera] = useState(false); // dá para usar sem câmera: toque e mira da cabeça (permanência)
   const lido = useRef(false);
   const js = (codigo) => web.current?.injectJavaScript(`${codigo};true;`);
+  // o Chrome só entrega os sensores de movimento (3DoF) à página com foco, e no headset ninguém toca na tela (os cliques
+  // do controle ficam no nativo): sem isto as janelas grudam na cabeça
+  const focar = () => web.current?.requestFocus();
+  // controle do VR Box (Android, plugins/controle-vr.js): R1/A confirma no headset, R2/B volta
+  useEffect(() => {
+    const s = DeviceEventEmitter.addListener('controleVR', (botao) => {
+      focar();
+      js(`glassNativo.evento?.(${JSON.stringify({ tipo: 'controle', botao })})`);
+    });
+    return () => s.remove();
+  }, []);
 
   // o motor pede arquivos grandes (modelo das mãos, wasm, mundos) que vêm junto com o app: funciona sem internet
   async function enviarArquivo({ id, nome }) {
     try {
       const mod = ARQUIVOS[nome];
       if (!mod) throw new Error(`arquivo desconhecido: ${nome}`);
-      const asset = await Asset.fromModule(mod).downloadAsync();
+      const asset = Asset.fromModule(mod);
+      // APK de produção: imagens (os mundos) vêm como nome de recurso, sem file://, e o expo-asset as dá por baixadas
+      // sem copiar (o File não abre). Forçar a cópia para o cache, como já acontece com os outros arquivos.
+      if (asset.localUri && !asset.localUri.includes(':')) Object.assign(asset, { localUri: null, downloaded: false });
+      await asset.downloadAsync();
       const b64 = await new File(asset.localUri).base64();
       for (const { parte, fim } of pedacos(b64)) js(`glassNativo.parte(${id}, "${parte}", ${fim})`);
     } catch (e) {
@@ -44,12 +59,14 @@ export default function App() {
     if (m.tipo === 'arquivo') enviarArquivo(m);
     else if (m.tipo === 'escanear') { lido.current = false; setEscaneando(true); }
     else if (m.tipo === 'paisagem') {
+      focar();
       (m.on ? ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE) : ScreenOrientation.unlockAsync()).catch(() => {});
     }
   }
 
   function fecharLeitor() {
     setEscaneando(false);
+    focar();
     js("glassNativo.evento?.({ tipo: 'retomar' })"); // a câmera do leitor pode ter pausado a do motor
   }
 
@@ -86,6 +103,7 @@ export default function App() {
         source={{ html: MOTOR, baseUrl: 'http://localhost/' }}
         originWhitelist={['*']}
         onMessage={aoMensagem}
+        onLoadEnd={focar}
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction={false}
         mediaCapturePermissionGrantType="grant"

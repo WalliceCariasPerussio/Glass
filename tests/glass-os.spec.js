@@ -155,8 +155,17 @@ test.describe('app Glass OS (motor do Expo, simulado)', () => {
     // entrar no headset: o app recebe o pedido de travar na horizontal
     await page.click('#dock [data-act="stereo"]');
     await expect.poll(() => ponte.msgs.includes('paisagem')).toBe(true);
-    // no headset o dock é o 3D (a tela não está à mão): aparece e vem atrás da cabeça
+    // no headset o dock é o 3D (a tela não está à mão): olhando em frente fica escondido (não cobre as janelas);
+    // olhando para baixo aparece e vem atrás da cabeça
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => glass.os.dock.visible)).toBe(false);
+    await page.evaluate(() => glass.scene3d.setHead({ x: Math.sin(-Math.PI / 12), y: 0, z: 0, w: Math.cos(-Math.PI / 12) })); // 30° para baixo
     await expect.poll(() => page.evaluate(() => glass.os.dock.visible)).toBe(true);
+    // e fica abaixo da barra (mover, fechar…) de toda janela fixa: nunca na frente do que se pega para arrastar
+    await expect.poll(() => page.evaluate(() => {
+      const d = glass.os.dock, topo = d.rotation.x + Math.atan((0.034 * d.scale.x) / 0.85);
+      return Math.min(...glass.os.janelas.map((j) => j.v.pitch - Math.atan((j.v.w * j.aspecto / 2 + 0.05) / j.v.dist))) - topo;
+    })).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => { const d = glass.os.dock.rotation.y - glass.os.yawCabeca; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); }), { timeout: 30_000 }).toBeLessThan(0.05);
     // mãos sintéticas: abertas, depois pinça dupla ~1,2 s (o mesmo caminho do MediaPipe)
     await page.evaluate(async () => {
@@ -303,19 +312,19 @@ test.describe('app Glass OS (motor do Expo, simulado)', () => {
     expect(erros).toEqual([]);
   });
 
-  test('visor VR direto (2 lentes, sem reflexões): perfil, headset, teste de alinhamento com grade, ajuste da distorção e volta ao HoloKit', async ({ page }, info) => {
+  test('visor VR direto (VR Box, números do Cardboard v1): perfil, headset, teste de alinhamento com grade, ajuste da distorção e volta ao HoloKit', async ({ page }, info) => {
     const { erros } = await abrirApp(page);
     await semCamera(page);
     await page.click('#menu-btn');
     await page.click('#menu [data-act="perfil"]');
-    await expect(page.locator('#menu [data-act="perfil"]')).toContainText('VR direto');
+    await expect(page.locator('#menu [data-act="perfil"]')).toContainText('VR Box');
     await page.click('#menu-btn');
     await page.click('#dock [data-act="stereo"]');
     const perfil = () => page.evaluate(() => ({ tipo: glass.scene3d.perfil.tipo, reflexoes: glass.scene3d.perfil.reflexoes, k: glass.scene3d.perfil.distorcao, fovH: (glass.os.info.fovH * 180) / Math.PI }));
     await expect.poll(() => perfil().then((x) => x.tipo)).toBe('vr-direto');
     const p = await perfil();
     expect(p.reflexoes).toBe(0);
-    expect(p.fovH).toBeGreaterThan(60); // campo de visão das lentes de 45 mm (bem maior que os ~37° do HoloKit)
+    expect(p.fovH).toBeGreaterThan(45); // maior que os ~37° do HoloKit; aqui a tela simulada (71 mm a 460 ppi) corta para fora
     // teste de alinhamento: padrão no perfil ativo (centros nos eixos das lentes, grade corrigida)
     await page.evaluate(() => { glass.os.abrir('diagnostico'); });
     await page.waitForFunction(() => glass.os.janelas.find((j) => j.appId === 'diagnostico')?.ui.botoes.some((b) => b.rotulo === 'Alinhamento'));
@@ -323,21 +332,143 @@ test.describe('app Glass OS (motor do Expo, simulado)', () => {
     await expect(page.locator('#padrao')).toBeVisible();
     const geo = await page.evaluate(() => glass.diag.geometria);
     expect(geo.tipo).toBe('vr-direto');
-    expect((geo.olhos[1].cx - geo.olhos[0].cx) / geo.pxmm).toBeCloseTo(64, 6);
+    expect((geo.olhos[1].cx - geo.olhos[0].cx) / geo.pxmm).toBeCloseTo(60, 6); // lentes do Cardboard v1
     // ↑ (teclado ou controle Bluetooth) ajusta k1 da distorção; a cena passa a ser desenhada com a correção
     await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
-    await expect.poll(() => perfil().then((x) => x.k[0])).toBeCloseTo(0.04, 6);
+    await expect.poll(() => perfil().then((x) => x.k[0])).toBeCloseTo(0.48, 6); // 0,441 do Cardboard + 2 × 0,02
     await page.screenshot({ path: info.outputPath('alinhamento-vr-direto.png') });
     await page.evaluate(() => glass.diag.padrao(false));
     await page.waitForTimeout(500); // alguns quadros com o passe de distorção
     await page.screenshot({ path: info.outputPath('headset-vr-direto.png') });
+    // controle do VR Box no app Android (o nativo manda o evento): R1/A confirma, R2/B volta (desfaz; sem nada, centraliza)
+    expect(await page.evaluate(() => {
+      const tipos = [], olhar = glass.os.olhar, confirmar = glass.os.confirmar;
+      glass.os.olhar = (t) => tipos.push(t);
+      glass.os.confirmar = (id) => tipos.push(`confirmar:${id}`);
+      // toque curto (o controle aperta e solta em ~3 ms): vira clique como Espaço/Enter (na barra: começa a mover)
+      glassNativo.evento({ tipo: 'controle', botao: 'aperta' });
+      glassNativo.evento({ tipo: 'controle', botao: 'solta' });
+      Object.assign(glass.os, { olhar, confirmar });
+      glass.os.alternarMenu();
+      const comMenu = glass.os.menuAberto;
+      glassNativo.evento({ tipo: 'controle', botao: 'voltar' }); // fecha o menu
+      const semMenu = glass.os.menuAberto;
+      glassNativo.evento({ tipo: 'controle', botao: 'voltar' }); // nada por cima: centraliza
+      return [tipos, comMenu, semMenu, glass.state.stereo];
+    })).toEqual([['down', 'cancel', 'confirmar:olhar'], true, false, true]);
+    // IPD pelo app Sistema (no headset a barra de cima só responde a toque)
+    await page.evaluate(() => glass.os.abrir('sistema')); // já aberto: só traz para a frente
+    await page.waitForFunction(() => glass.os.janelas.find((j) => j.appId === 'sistema')?.ui.botoes.some((b) => b.rotulo === 'IPD +'));
+    expect(await page.evaluate(() => {
+      const antes = glass.state.ipd;
+      glass.os.janelas.find((j) => j.appId === 'sistema').ui.botoes.find((b) => b.rotulo === 'IPD +').acao();
+      return glass.state.ipd - antes;
+    })).toBe(1);
+    // segurando o R1 (se o controle mandar o segurar): aperta, arrasta com a cabeça e larga onde soltar
+    expect(await page.evaluate(async () => {
+      const tipos = [], olhar = glass.os.olhar;
+      glass.os.olhar = (t) => tipos.push(t);
+      glassNativo.evento({ tipo: 'controle', botao: 'aperta' });
+      await new Promise((r) => setTimeout(r, 300));
+      glassNativo.evento({ tipo: 'controle', botao: 'solta' });
+      glass.os.olhar = olhar;
+      return tipos;
+    })).toEqual(['down', 'up']);
+    await page.click('#stereo-bar [data-act="stereo"]');
+    await expect(page.locator('body')).not.toHaveClass(/stereo/);
     // reabrir: perfil e ajuste ficam no aparelho
     await page.reload();
     await semCamera(page);
-    expect(await page.evaluate(() => [glass.state.perfil, glass.scene3d.perfil.distorcao[0]])).toEqual(['vr-direto', 0.04]);
+    expect(await page.evaluate(() => [glass.state.perfil, glass.scene3d.perfil.distorcao[0]])).toEqual(['vr-direto', 0.48]);
     // volta ao HoloKit: geometria do CAD e a marca do entalhe
     await page.evaluate(() => glass.setPerfil('holokit'));
     expect(await page.evaluate(() => [glass.scene3d.perfil.tipo, glass.scene3d.perfil.near_mm, glass.scene3d.perfil.distorcao])).toEqual(['holokit', 88.41, [0, 0]]);
+    expect(erros).toEqual([]);
+  });
+
+  test('Tela do PC no headset: a mira é o mouse do PC e o R1 clica onde se olha', async ({ page }) => {
+    const { pc, erros } = await abrirApp(page);
+    await semCamera(page);
+    pc.online = true;
+    await page.evaluate(([base, codigo]) => glassNativo.evento({ tipo: 'parear', base, codigo }), [PC, pc.codigo]);
+    await expect(page.locator('#c-pc')).toHaveText('PC ✓', { timeout: 6_000 });
+    await page.evaluate(async () => {
+      window.eventosPC = []; // o que iria para o mouse do Windows
+      const f = window.fetch;
+      window.fetch = (u, o) => (String(u).includes('/controle/eventos')
+        ? (window.eventosPC.push(...JSON.parse(o.body).eventos), Promise.resolve(new Response('{}'))) : f(u, o));
+      window.avisos = []; // o que aparece na pílula 3D
+      const aviso = glass.os.aviso;
+      glass.os.aviso = (m, ms) => { window.avisos.push(m); return aviso(m, ms); };
+      glass.actions.stereo();
+      const c = Object.assign(document.createElement('canvas'), { width: 160, height: 90 });
+      c.getContext('2d').fillRect(0, 0, 160, 90);
+      const v = Object.assign(document.createElement('video'), { muted: true, srcObject: c.captureStream(10) });
+      await v.play();
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      glass.os.setVideo(glass.os.abrir('pcfonte', { fonte: 'tela', nome: 'Tela do PC', yaw: 0, pitch: 0, w: 0.8, dist: 1 }), v);
+    });
+    await expect.poll(() => page.evaluate(() => window.eventosPC.filter((e) => e.t === 'm').length)).toBeGreaterThan(0);
+    const m = await page.evaluate(() => window.eventosPC.findLast((e) => e.t === 'm'));
+    expect(m.x).toBeCloseTo(0.5, 1); // olhando para o meio da janela = meio da tela do PC
+    expect(m.y).toBeCloseTo(0.5, 1);
+    expect(m.j).toBeUndefined(); // tela inteira
+    // ajuda no lugar: a mira parada na janela do PC mostra o que o controle faz ali
+    await expect.poll(() => page.evaluate(() => window.avisos.some((a) => a.includes('R1 clica no Windows'))), { timeout: 5_000 }).toBe(true);
+    await page.evaluate(() => ['aperta', 'solta'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao }))); // R1
+    await expect.poll(() => page.evaluate(() => window.eventosPC.map((e) => e.t).join(''))).toMatch(/du$/);
+    // direcional do controle: rola a janela do PC sob a mira (dentes da rodinha)
+    await page.evaluate(() => ['rolar+1', 'rolar+1', 'rolar-1'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
+    await expect.poll(() => page.evaluate(() => window.eventosPC.filter((e) => e.t === 'w').map((e) => e.d))).toEqual([1, 1, -1]);
+    // janela solta do Windows: vai junto qual é (o PC acha onde ela está e a traz para a frente antes do clique)
+    await page.evaluate(() => { const j = glass.os.janelas[0]; glass.os.setVideo(Object.assign(glass.os.abrir('pcfonte', { fonte: 'window:42:0', nome: 'Orca', yaw: 0, pitch: 0, w: 0.8, dist: 1 })), j.video); glass.os.fechar(j); });
+    await expect.poll(() => page.evaluate(() => window.eventosPC.findLast((e) => e.t === 'm').j)).toBe('window:42:0');
+    // lupa (direcional para os lados): 2× centrada onde se olha; o ponto do Windows sob a mira segue o zoom; R2 sai
+    await page.evaluate(() => ['zoom+1', 'zoom+1'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
+    expect(await page.evaluate(() => glass.os.janelas.find((j) => j.fonte === 'window:42:0').lupa?.z)).toBe(2);
+    await page.evaluate(() => { // 15% à direita do meio da janela: dentro do miolo, onde a lupa não anda
+      const j = glass.os.janelas.find((x) => x.fonte === 'window:42:0'), a = -Math.atan((0.15 * j.v.w) / j.v.dist) / 2;
+      glass.scene3d.setHead({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) });
+    });
+    await expect.poll(() => page.evaluate(() => window.eventosPC.findLast((e) => e.t === 'm').x), { timeout: 5_000 }).toBeCloseTo(0.575, 1); // 0,5 + 0,15/2
+    await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'voltar' }));
+    expect(await page.evaluate(() => glass.os.comLupa)).toBe(false);
+    // arrastar no Windows por dois toques (app PC → Arrastar, só no headset): 1º R1 aperta, a mira arrasta, 2º R1 solta
+    await page.evaluate(() => glass.os.abrir('pc'));
+    await page.waitForFunction(() => glass.os.janelas.find((j) => j.appId === 'pc')?.ui.botoes.some((b) => b.rotulo === 'Arrastar'));
+    await page.evaluate(() => {
+      const j = glass.os.janelas.find((x) => x.appId === 'pc');
+      j.ui.botoes.find((b) => b.rotulo === 'Arrastar').acao();
+      glass.os.fechar(j); // a mira volta para a janela do Windows
+      window.eventosPC.length = 0;
+    });
+    const botoesPC = () => page.evaluate(() => window.eventosPC.map((e) => e.t).filter((t) => t !== 'm').join(''));
+    await expect.poll(() => page.evaluate(() => glass.os.olharSobre?.j?.fonte)).toBe('window:42:0'); // a mira pousa de novo no Windows
+    await page.evaluate(() => ['aperta', 'solta'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
+    await expect.poll(botoesPC).toBe('d'); // segurando
+    await page.evaluate(() => ['aperta', 'solta'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
+    await expect.poll(botoesPC).toBe('du');
+    // app PC no headset: cartões grandes (miniatura e nome legíveis no VR Box), 4 por página
+    await page.evaluate(() => glass.os.abrir('pc'));
+    await expect.poll(() => page.evaluate(() => glass.os.janelas.find((j) => j.appId === 'pc')?.ui.botoes.filter((b) => b.h === 226).length)).toBe(2); // Tela inteira + Orca
+    expect(erros).toEqual([]);
+  });
+
+  test('Realidade no VR Box: a câmera traseira aparece dentro dos olhos e some fora do headset', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await semCamera(page);
+    await page.evaluate(() => { // câmera falsa: um canvas no lugar da traseira; escolher a Realidade no visor liga a câmera
+      const c = Object.assign(document.createElement('canvas'), { width: 64, height: 36 });
+      c.getContext('2d').fillRect(0, 0, 64, 36);
+      navigator.mediaDevices.getUserMedia = async () => c.captureStream(10);
+      glass.setPerfil('vr-direto');
+      glass.actions.stereo();
+    });
+    await expect.poll(() => page.evaluate(() => glass.scene3d.realidade.visible)).toBe(true);
+    await page.waitForTimeout(300); // alguns quadros com o vídeo como textura
+    expect(await page.evaluate(() => glass.scene3d.realidade.scale.x)).toBeCloseTo(25.8, 0); // a 10 m, 104,5° (ultra-angular do A23)
+    await page.evaluate(() => glass.actions.stereo());
+    await expect.poll(() => page.evaluate(() => glass.scene3d.realidade.visible)).toBe(false);
     expect(erros).toEqual([]);
   });
 
@@ -426,6 +557,41 @@ test.describe('app Glass OS (motor do Expo, simulado)', () => {
     await page.reload();
     const salvos = await page.evaluate(() => glass.diag.relatorios());
     expect(salvos.map((x) => !!x.cancelado)).toEqual([true, false]);
+    expect(erros).toEqual([]);
+  });
+});
+
+test.describe('app Glass OS no Android (VR Box + controle)', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A235M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36' });
+  test('o headset é o padrão: abre direto nele, com o perfil do VR Box, sem a tela inicial; Sair volta à tela única', async ({ page }) => {
+    const { ponte, erros } = await abrirApp(page);
+    await expect(page.locator('body')).toHaveClass(/stereo/);
+    await expect(page.locator('#start')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => [glass.state.perfil, glass.state.stereo, glass.os.info.headset])).toEqual(['vr-direto', true, true]);
+    expect(ponte.msgs).toContain('paisagem'); // trava na horizontal (o nativo usa isso para saber que está no headset)
+    // dock: o item Realidade alterna câmera ⇄ mundo com um toque do controle (mira da cabeça sobre ele)
+    await page.evaluate(() => {
+      const G = Math.PI / 180, v = glass.os.dock.children.find((x) => x.userData.item === '#realidade').getWorldPosition(glass.os.dock.position.clone());
+      const yaw = Math.atan2(-v.x, -v.z), pitch = Math.asin(v.y / v.length()), sy = Math.sin(yaw / 2), cy = Math.cos(yaw / 2), sx = Math.sin(pitch / 2), cx = Math.cos(pitch / 2);
+      glass.scene3d.setHead({ x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx }); // olha para ele
+      return G;
+    });
+    await expect.poll(() => page.evaluate(() => glass.os.olharSobre?.item)).toBe('#realidade');
+    await page.evaluate(() => ['aperta', 'solta'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
+    await expect.poll(() => page.evaluate(() => glass.state.mundo)).toBeTruthy(); // começou na Realidade: foi para um mundo
+    // R2 sem nada para desfazer: um toque só avisa; dois seguidos centralizam (um a mais não reorganiza tudo)
+    expect(await page.evaluate(() => {
+      let n = 0;
+      const f = glass.os.trazerFrente;
+      glass.os.trazerFrente = (...a) => { n++; return f(...a); };
+      glassNativo.evento({ tipo: 'controle', botao: 'voltar' });
+      const um = n;
+      glassNativo.evento({ tipo: 'controle', botao: 'voltar' });
+      glass.os.trazerFrente = f;
+      return [um, n];
+    })).toEqual([0, 1]);
+    await page.click('#stereo-bar [data-act="stereo"]');
+    await expect(page.locator('body')).not.toHaveClass(/stereo/);
     expect(erros).toEqual([]);
   });
 });

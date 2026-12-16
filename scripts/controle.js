@@ -16,15 +16,29 @@ public static class M {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, int d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+  [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; }
+  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out R r, int n);
 }
 "@
 [void][M]::SetProcessDPIAware()
-$w = [M]::GetSystemMetrics(0); $h = [M]::GetSystemMetrics(1)
+$w = [M]::GetSystemMetrics(0); $h = [M]::GetSystemMetrics(1); $janela = [IntPtr]::Zero
 while ($null -ne ($l = [Console]::In.ReadLine())) {
   $p = $l.Split(' ')
   switch ($p[0]) {
-    'm' { [void][M]::SetCursorPos([int]([double]$p[1] * ($w - 1)), [int]([double]$p[2] * ($h - 1))) }
-    'd' { [M]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero) }
+    'm' { $janela = [IntPtr]::Zero; [void][M]::SetCursorPos([int]([double]$p[1] * ($w - 1)), [int]([double]$p[2] * ($h - 1))) }
+    'mj' { # ponto (0-1) dentro de uma janela solta: a parte visível dela na tela (DWMWA_EXTENDED_FRAME_BOUNDS)
+      $janela = [IntPtr][long]$p[1]; $r = New-Object M+R
+      if ([M]::IsWindow($janela) -and [M]::DwmGetWindowAttribute($janela, 9, [ref]$r, 16) -eq 0) {
+        [void][M]::SetCursorPos([int]($r.l + [double]$p[2] * ($r.r - $r.l - 1)), [int]($r.t + [double]$p[3] * ($r.b - $r.t - 1)))
+      } else { $janela = [IntPtr]::Zero }
+    }
+    'd' { # clique numa janela solta: ela vem para a frente antes (o Alt libera o SetForegroundWindow), para nunca
+          # clicar no que estiver por cima dela
+      if ($janela -ne [IntPtr]::Zero) { [M]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [void][M]::SetForegroundWindow($janela); [M]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60 }
+      [M]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero) }
     'u' { [M]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero) }
     'rd' { [M]::mouse_event(0x0008, 0, 0, 0, [UIntPtr]::Zero) }
     'ru' { [M]::mouse_event(0x0010, 0, 0, 0, [UIntPtr]::Zero) }
@@ -43,7 +57,8 @@ export function comando(e) {
   if (e.t === 'm') {
     if (typeof e.x !== 'number' || typeof e.y !== 'number' || !Number.isFinite(e.x) || !Number.isFinite(e.y)) return null;
     const c = (v) => Math.min(1, Math.max(0, v)).toFixed(4);
-    return `m ${c(e.x)} ${c(e.y)}`;
+    const hwnd = /^window:(\d{1,12}):\d+$/.exec(e.j ?? '')?.[1]; // janela solta (id do desktopCapturer = HWND)
+    return hwnd ? `mj ${hwnd} ${c(e.x)} ${c(e.y)}` : `m ${c(e.x)} ${c(e.y)}`;
   }
   if (['d', 'u', 'rd', 'ru'].includes(e.t)) return e.t;
   if (e.t === 'w' && Number.isInteger(e.d)) return `w ${Math.max(-10, Math.min(10, e.d))}`;

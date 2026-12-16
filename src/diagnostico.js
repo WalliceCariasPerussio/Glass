@@ -56,10 +56,10 @@ export const guardarRelatorio = (lista, r) => [r, ...lista].slice(0, DIAG.MAX_RE
 // optica: perfil ativo (src/perfis.js); o padrão sai onde cada olho vê, no perfil que estiver em uso
 export function geometriaPadrao({ largura, altura, dpr, ipd, optica = PERFIS.holokit }) {
   const pxmm = optica.ppi / 25.4 / dpr;
-  const { olhos } = headsetLayout(optica, largura, dpr, ipd);
+  const { olhos } = headsetLayout(optica, largura, dpr, ipd, altura);
   return {
     pxmm, tipo: optica.tipo, nome: optica.nome, distorcao: optica.distorcao ?? [0, 0], nearPx: optica.near_mm * pxmm,
-    olhos: olhos.map((o) => ({ x: o.x, y: altura - o.y - o.h, w: o.w, h: o.h, cx: o.x + o.w / 2, cy: altura - o.y - o.h / 2 })),
+    olhos: olhos.map((o) => ({ x: o.x, y: altura - o.y - o.h, w: o.w, h: o.h, cx: o.cx, cy: altura - o.cy })), // eixo da lente
     regua: { x0: largura / 2 - (DIAG.REGUA_MM / 2) * pxmm, x1: largura / 2 + (DIAG.REGUA_MM / 2) * pxmm, y: 28 },
   };
 }
@@ -266,7 +266,7 @@ export function createDiagnostico(ctx) {
     cancelar: () => cancelar?.(),
     // resposta do usuário depois de encostar uma régua na tela (medição dele, não do app)
     regua(confere) {
-      estado.regua = confere ? 'confere (conferida pelo usuário)' : 'não confere: densidade da tela diferente de 460 ppi';
+      estado.regua = confere ? 'confere (conferida pelo usuário)' : `não confere: densidade da tela diferente de ${ctx.otica?.()?.ppi ?? PERFIS.holokit.ppi} ppi`;
       const l = lista();
       if (l[0]) { l[0].regua = estado.regua; salvar(l); estado.ultimo = l[0]; }
       ctx.os.sujo();

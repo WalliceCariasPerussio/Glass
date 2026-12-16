@@ -127,6 +127,7 @@ button[aria-pressed="true"] { background: #fff; color: #16181d; border-color: #f
   font: 500 12px var(--fonte); color: rgba(255, 255, 255, 0.85); padding: 4px 10px; border-radius: 999px; white-space: nowrap;
   background: rgba(24, 26, 31, 0.5); border: 1px solid rgba(255, 255, 255, 0.12); text-shadow: none; opacity: 0.8;
 }
+button.chip { min-height: 28px; } /* o PC: toque abre o leitor de QR ou o app PC */
 .chip.ok { opacity: 1; color: #fff; border-color: rgba(95, 224, 138, 0.55); }
 .chip[hidden] { display: none; }
 .chip.pinca { background: #fff; color: #16181d; border-color: #fff; }
@@ -286,6 +287,13 @@ body.stereo #stereo-bar {
 #stereo-bar button { display: inline-flex; align-items: center; gap: 6px; }
 #stereo-bar .ic { width: 18px; height: 18px; }
 #stereo-bar > span { padding: 0 6px; }
+/* VR Box: as imagens dos olhos vão até ~7 mm da borda de cima; a barra fica numa linha nessa faixa (fora das lentes)
+   e só com o que se ajusta antes de vestir. O resto está no Mais e nos apps 3D. */
+body.stereo.vr-box #stereo-bar { opacity: 0.15; transition: opacity 0.4s; }
+body.stereo.vr-box.barra-acesa #stereo-bar { opacity: 1; }
+body.stereo.vr-box #stereo-bar { top: 0; flex-wrap: nowrap; gap: 4px; padding: 2px 6px; border-radius: 0 0 18px 18px; font-size: 11px; }
+body.stereo.vr-box #stereo-bar button { min-height: 30px; padding: 0 12px; font-size: 12px; }
+body.stereo.vr-box #stereo-bar :is([data-act="controle"], [data-act="tela"], [data-act="confirmacao"], [data-act="perfil"], [data-act="optical"]) { display: none; }
 
 @media (max-width: 700px) {
   .panel { width: min(280px, calc(100vw - 16px)); }

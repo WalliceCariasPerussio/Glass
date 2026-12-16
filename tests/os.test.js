@@ -15,6 +15,7 @@ test('Glass OS: centro inicial 5° abaixo dos olhos (Android XR) e janela adapta
   assert.ok(graus(2 * Math.atan(w / 2)) < graus(fovH) * 0.65, 'a janela cabe com folga no FOV do headset');
   assert.ok(w > 0.3, 'e não fica minúscula');
   assert.ok(larguraPadrao({ h: G(100), v: G(100) }) < 2 * Math.tan(G(20.1)), 'em telas largas o limite é 40°');
+  assert.ok(larguraPadrao({ h: G(100), v: G(100) }, 9 / 16, 1, true) > 2 * Math.tan(G(24.9)), 'no headset, 50° para ler no VR Box');
   const alta = larguraPadrao({ h: G(85), v: G(60) }, 4 / 3); // calculadora (em pé) com o celular deitado
   assert.ok(graus(2 * Math.atan((alta * 4) / 3 / 2)) <= 24.01, 'janela alta também cabe na vertical, acima do dock');
   const c = larguraCinema({ h: fovH, v: G(30) }, 9 / 16);

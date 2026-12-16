@@ -96,6 +96,10 @@ test('controle: comandos aceitos', () => {
   assert.equal(comando({ t: 'm', x: -1, y: 0.25 }), 'm 0.0000 0.2500');
   assert.equal(comando({ t: 'm', x: Infinity, y: 0 }), null);
   assert.equal(comando({ t: 'x' }), null);
+  // janela solta (mira no headset): o PC acha a janela pelo HWND do id do desktopCapturer; lixo vira tela inteira
+  assert.equal(comando({ t: 'm', x: 0.5, y: 0.25, j: 'window:131754:0' }), 'mj 131754 0.5000 0.2500');
+  assert.equal(comando({ t: 'm', x: 0.5, y: 0.25, j: 'window:1;calc:0' }), 'm 0.5000 0.2500');
+  assert.equal(comando({ t: 'm', x: 0.5, y: 0.25, j: 'tela' }), 'm 0.5000 0.2500');
 });
 
 test('servidor do app Windows: serve o build e nunca arquivos fora da pasta dist', async () => {

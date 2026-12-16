@@ -32,6 +32,15 @@ async function enviar() {
 // movimentos seguidos viram um só (só o último importa); cliques mantêm a ordem
 const por = (e) => { if (e.t === 'm' && fila.at(-1)?.t === 'm') fila[fila.length - 1] = e; else fila.push(e); enviar(); };
 
+// Headset: a mira da cabeça sobre uma janela do PC é o mouse (x, y de 0 a 1 nela; fonte 'tela' ou 'window:HWND:0',
+// que o PC traz para a frente antes do clique) e o R1 do controle aperta e solta ali. Não depende do modo Mouse por gestos:
+// o QR escaneado já é a permissão, e clicar exige apertar o botão.
+export function miraPC(x, y, fonte) {
+  if (codigo) por({ t: 'm', x, y, ...(fonte !== 'tela' && { j: fonte }) });
+}
+export const botaoPC = (t) => codigo && por({ t }); // 'd' aperta, 'u' solta (segurando = arrastar no Windows)
+export const rolarPC = (d) => codigo && por({ t: 'w', d }); // dentes da rodinha (+ sobe), onde o mouse está
+
 // chamada a cada consulta ao PC: só age quando algo muda
 export function setControle(on, cod, falhou) {
   aoFalhar = falhou;

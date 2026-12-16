@@ -1,19 +1,36 @@
 // Geometria do estéreo do headset (pura, testável; perfis em src/perfis.js): onde fica a janela de cada olho na tela
 // (px CSS, origem no canto inferior esquerdo, como o WebGL) e o frustum de cada olho (metros, no plano near).
 // `optica` vem de hardware/optica.json, gerado junto com a peça impressa.
-export function headsetLayout(optica, larguraCss, dpr, ipd) {
+// alturaCss: só para o visor com campo máximo (a janela do olho vai até a borda de cima da tela).
+// Cada olho também diz onde fica o eixo da lente (cx, cy): no visor de campo máximo a janela não é centrada nele.
+export function headsetLayout(optica, larguraCss, dpr, ipd, alturaCss) {
   const pxmm = optica.ppi / 25.4 / dpr;
-  const [vw, vh] = optica.viewport_mm;
-  const w = vw * pxmm, h = vh * pxmm;
-  const y = (optica.eixo_base_mm - optica.borda_tela_mm - vh / 2) * pxmm;
+  // Visão direta (VR Box, Cardboard): as lentes de cada caixa ficam num lugar diferente, então quem ajusta o IPD até as
+  // duas imagens virarem uma está achando a distância das lentes; o centro de cada imagem vai junto. No HoloKit a peça
+  // impressa fixa as lentes e o IPD só desloca o frustum.
+  const eixos = optica.reflexoes === 0 ? ipd * 1000 : optica.eixos_mm;
+  const base = optica.eixo_base_mm - optica.borda_tela_mm; // eixo da lente acima da borda de baixo da tela (mm)
+  // quanto cada olho vai a partir do eixo da lente (mm): [para fora, para dentro, para baixo, para cima]
+  let ext;
+  if (optica.fov_max_graus) { // VR Box: até onde a lente mostra fov_max_graus, sem passar da tela nem do meio dela
+    const m = desfazerDistorcao(Math.tan((optica.fov_max_graus * Math.PI) / 180), optica.distorcao) * optica.near_mm;
+    ext = [Math.min(m, (larguraCss / pxmm - eixos) / 2), Math.min(m, eixos / 2), Math.min(m, base), Math.min(m, (alturaCss ?? Infinity) / pxmm - base)];
+  } else { // janela fixa centrada na lente (HoloKit); olhos juntos: imagens sem se sobrepor
+    const vw = Math.min(optica.viewport_mm[0], eixos) / 2, vh = optica.viewport_mm[1] / 2;
+    ext = [vw, vw, vh, vh];
+  }
   // IPD diferente do eixo das lentes: frustum assimétrico. O olho fica s = (ipd - eixos)/2 fora do eixo e a imagem
   // virtual está a dist_imagem (1 m), não no plano near: o centro da imagem é visto a s/dist, que no near vale s·near/dist.
-  const desloc = ((ipd * 1000 - optica.eixos_mm) / 2000) * (optica.near_mm / optica.dist_imagem_mm);
-  const olhos = [-1, 1].map((lado) => ({
-    x: larguraCss / 2 + lado * (optica.eixos_mm / 2) * pxmm - w / 2, y, w, h,
-    posicao: (lado * ipd) / 2,
-    frustum: [-vw / 2000 - lado * desloc, vw / 2000 - lado * desloc, vh / 2000, -vh / 2000, optica.near_mm / 1000],
-  }));
+  const desloc = ((ipd * 1000 - eixos) / 2000) * (optica.near_mm / optica.dist_imagem_mm);
+  const olhos = [-1, 1].map((lado) => {
+    const [fora, dentro, baixo, cima] = ext, esq = lado < 0 ? fora : dentro, dir = lado < 0 ? dentro : fora;
+    const cx = larguraCss / 2 + lado * (eixos / 2) * pxmm, cy = base * pxmm;
+    return {
+      x: cx - esq * pxmm, y: cy - baixo * pxmm, w: (esq + dir) * pxmm, h: (baixo + cima) * pxmm, cx, cy,
+      posicao: (lado * ipd) / 2,
+      frustum: [-esq / 1000 - lado * desloc, dir / 1000 - lado * desloc, cima / 1000, -baixo / 1000, optica.near_mm / 1000],
+    };
+  });
   // marca de alinhamento (linha que casa com o entalhe do berço): só no perfil que tem uma
   return { olhos, marca: optica.marca_mm == null ? null : { x: larguraCss / 2 + optica.marca_mm * pxmm, h: 12 * pxmm } };
 }

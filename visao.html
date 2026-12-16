@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Visão · pré-correção no VR Box</title>
+  <link rel="stylesheet" href="/src/visao/visao.css" />
+</head>
+<body>
+  <canvas id="tela"></canvas>
+  <div class="hud" id="hud0"></div>
+  <div class="hud" id="hud1"></div>
+  <main id="painel">
+    <h1>Visão no VR Box</h1>
+    <p class="aviso">Experimento de pré-correção digital. Não mede o seu grau e não substitui o oftalmologista.</p>
+    <button id="exame" class="grande">👁 Fazer o exame de nitidez</button>
+    <p class="dica">Ele pergunta “assim… ou assim? Melhor ou pior?” e você responde falando. Sem microfone: controle do VR Box
+      (direita = melhor, esquerda = pior, para cima = igual, A confirma).</p>
+    <button id="vr" class="grande sec">▶ Ver no VR Box</button>
+    <p id="passo" role="status"></p>
+    <section>
+      <h2>O que mostrar</h2>
+      <div id="conteudos" class="botoes">
+        <button data-c="texto">Texto</button><button data-c="padroes">Padrões</button><button data-c="foto">Foto</button><button data-c="video">Vídeo</button><button data-c="3d">3D</button>
+      </div>
+      <input type="file" id="arquivo" hidden />
+    </section>
+    <section>
+      <h2>Perfil</h2>
+      <div class="linha"><select id="perfis" aria-label="Perfis salvos"></select><button id="carregar">Usar</button><button id="apagar">Apagar</button></div>
+      <div class="linha"><input id="nome" placeholder="Nome do perfil" aria-label="Nome do perfil" /><button id="salvar">Salvar</button></div>
+    </section>
+    <details id="avancado">
+      <summary>Ajustes avançados</summary>
+      <div id="olhoSel" class="botoes"><button data-o="0">Olho esquerdo</button><button data-o="1">Olho direito</button></div>
+      <div id="campos"></div>
+    </details>
+    <p id="metricas"></p>
+  </main>
+  <script type="module" src="/src/visao/visao.js"></script>
+</body>
+</html>

@@ -94,7 +94,7 @@ export function passoSeguir(seg, cur, { reg, tam, dt, apontada = false }) {
   const alvo = limitar(seg, e, reg), ex = alvo.x - cur.x, ey = alvo.y - cur.y;
   // na direção da janela a zona morta vai até a borda dela: virar a cabeça para olhá-la não a faz fugir
   const zona = (erro, pref, meia) => (Math.sign(erro) === Math.sign(pref) && Math.abs(pref) > SEGUIR.CENTRO ? Math.max(SEGUIR.ZONA, Math.abs(pref) - meia + G(1)) : SEGUIR.ZONA);
-  let indo = seg.indo;
+  let indo = seg.indo && !apontada; // a mira entrou nela: para na hora, mesmo no meio do caminho (dá para ler e clicar)
   if (!indo && !apontada && (Math.abs(ex) > zona(ex, alvo.x, e.ex) || Math.abs(ey) > zona(ey, alvo.y, alvo.y > 0 ? e.bot : e.top))) indo = true;
   let p = cur;
   if (indo) {

@@ -18,8 +18,8 @@ import { PERFIS, perfil as perfilDe } from './perfis.js';
 import { SALA, criarSala } from './sala.js';
 import { criarMarcador } from './marcador.js';
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three';
-import { setControle } from './controlepc.js';
-import { initPanels, setPanel, startClock, toast, initLab, updateLab, renderStatus, renderCaps } from './ui.js';
+import { setControle, miraPC, botaoPC, rolarPC } from './controlepc.js';
+import { initPanels, setPanel, startClock, toast, avisoHeadset, initLab, updateLab, renderStatus, renderCaps } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const video = $('#video');
@@ -30,14 +30,33 @@ const DEFAULT_DELEGATE = /AppleWebKit/.test(navigator.userAgent) && !/Chrome\//.
 // clique: 'pinca' (polegar + indicador clica) ou 'apontar' (sem pinça: o indicador só aponta e destaca; confirma-se com
 // Espaço/Enter, o botão Confirmar, um toque ou, se escolhido, duas etapas/permanência)
 // perfil: óptica do headset (src/perfis.js): 'holokit' ou 'vr-direto' (visor de visão direta, sem reflexões)
-const state = { facing: 'environment', mirror: false, skeleton: true, delegate: DEFAULT_DELEGATE, maos: 2, clique: 'pinca', perfil: 'holokit', stereo: false, optical: true, ipd: 64, cam: {}, gpuPC: false, dof: '0DoF', mundo: null, controle: false };
+// App no Android = celular no VR Box com o controle: lá o headset é o padrão (perfil VR Box e abre direto no headset)
+const android = /Android/i.test(navigator.userAgent), appAndroid = nativo && android;
+const state = { facing: 'environment', mirror: false, skeleton: true, delegate: DEFAULT_DELEGATE, maos: 2, clique: 'pinca', perfil: appAndroid ? 'vr-direto' : 'holokit', stereo: false, optical: true, ipd: 64, cam: {}, gpuPC: false, dof: '0DoF', mundo: null, controle: false };
 const engine = createGestureEngine();
 const overlay = createOverlay($('#overlay'));
 const scene3d = createScene($('#scene'), { aoAcao: (n, a) => acaoOS(n, a) });
 const os = scene3d.os;
 state.miraMaos = false;
 try { state.miraMaos = localStorage.getItem('glass.miraMaos') === '1'; } catch { /* sem armazenamento */ }
+// HoloKit: IPD do olho. Visor direto (VR Box): distância entre as lentes, onde as imagens se juntam; começa no do perfil
+// (60 mm do Cardboard) e fica salvo à parte, então um ajuste feito com a geometria antiga não vale mais.
+const chaveIPD = () => (perfilDe(state.perfil).reflexoes === 0 ? 'glass.ipd.vr' : 'glass.ipd');
+function carregarIPD() {
+  const padrao = perfilDe(state.perfil).reflexoes === 0 ? perfilDe(state.perfil).eixos_mm : 64;
+  try { state.ipd = Math.min(74, Math.max(54, Number(localStorage.getItem(chaveIPD())) || padrao)); } catch { state.ipd = padrao; }
+  ajustarIPD(0, false);
+}
+// IPD −/+ pela barra do headset (toque) ou pelo app Sistema (mira + controle, já com o celular no visor)
+function ajustarIPD(d, salvar = true) {
+  state.ipd = Math.min(74, Math.max(54, state.ipd + d)); // faixa do SDK HoloKit (MIT)
+  scene3d.setIPD(state.ipd / 1000);
+  $('#ipd').textContent = `${state.ipd} mm`;
+  os.info.ipd = state.ipd;
+  if (salvar) try { localStorage.setItem(chaveIPD(), String(state.ipd)); } catch { /* sem armazenamento */ }
+}
 os.info.nativo = nativo;
+avisoHeadset.mostrar = (msg, ms) => state.stereo && (os.aviso(msg, ms), true); // toda mensagem, no headset, em 3D
 // contadores para o 🩺 Mãos (nada de imagem): apresentados/pulados = quadros da câmera; comMao; perdas = mão seguida que sumiu
 const perf = { frames: 0, dets: 0, infer: 0, lat: null, fps: 0, trk: 0, since: performance.now(), travas: 0, detsTotal: 0, apresentados: 0, pulados: 0, comMao: 0, perdas: 0, inferencias: [] };
 let landmarker = null;
@@ -65,7 +84,7 @@ const sala = criarSala({
   aoMudar(k, novo, antes) {
     if (k === 'ref') { salaCfg.ref = novo; guardarSala(); return; }
     mostrarSala();
-    const avisar = (m) => (state.stereo ? os.aviso(m, 4000) : toast(m, 5000));
+    const avisar = (m) => toast(m, state.stereo ? 4000 : 5000);
     if (novo === 'presa') {
       os.ancorarTodas(); // janelas ainda sem lugar no cômodo ficam onde estão agora
       if (antes === 'procurando') avisar('Folha de referência encontrada: as telas fixas ficam presas ao cômodo.');
@@ -285,7 +304,10 @@ function trackLoop() {
   let lastT = -1;
   const step = (_now, meta) => {
     if (gen !== loopGen) return;
-    if (landmarker && video.readyState >= 2) {
+    // No VR Box com Android quem clica é o controle: as mãos ficam pausadas no headset (no A23 a leitura delas na GPU derrubava o
+    // desenho de 60 para 8–25 qps). A câmera segue para a Realidade; a mira pelas mãos, se escolhida, as mantém.
+    const maosPausadas = android && state.stereo && state.perfil === 'vr-direto' && !state.miraMaos; // no iPhone o clique é a pinça
+    if (landmarker && video.readyState >= 2 && !maosPausadas) {
       const t0 = performance.now();
       let res;
       try { res = landmarker.detectForVideo(video, t0); } catch (err) { return detectFailed(err); }
@@ -371,6 +393,29 @@ function fullscreen() {
     : 'O Safari do iPhone não permite tela cheia em páginas: toque em Compartilhar → "Adicionar à Tela de Início" e abra pelo ícone.', 7000);
 }
 
+let aperto = null; // R1/A do controle apertado no headset: { t, pc, consumido } (botaoControle)
+// Retorno sonoro do controle (dentro do visor não se vê o celular): agudo = feito, grave = nada para clicar, descendo = voltar
+let audio = null;
+function bip(tipo) {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') audio.resume();
+    const [f1, f2, dur] = { ok: [880, 1320, 0.07], nada: [220, 180, 0.12], voltar: [660, 440, 0.09] }[tipo];
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.frequency.setValueAtTime(f1, t); o.frequency.linearRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+  } catch { /* sem áudio: segue sem som */ }
+}
+// Barra do headset (IPD, Centralizar, Sair): só responde a toque, então dentro do VR Box ela só atrapalha a borda de cima
+// da imagem. Apaga 5 s depois de entrar no headset; qualquer toque na tela acende de novo (continua clicável).
+let barraT = 0;
+function acenderBarra() {
+  document.body.classList.add('barra-acesa');
+  clearTimeout(barraT);
+  barraT = setTimeout(() => document.body.classList.remove('barra-acesa'), 5000);
+}
+addEventListener('pointerdown', (e) => { if (state.stereo && e.pointerType === 'touch') acenderBarra(); }, true);
 function setStereo(on) {
   if (state.miraMaos) os.limparMaos();
   ambasDesde = 0;
@@ -381,12 +426,20 @@ function setStereo(on) {
   ligarSensores();
   referencia = null; // a frente passa a ser para onde você olha ao trocar de modo
   enviarNativo({ tipo: 'paisagem', on }); // no app: trava na horizontal durante o headset
+  if (on) acenderBarra();
+  if (!on && aperto?.pc) botaoPC('u'); // saiu com o R1 apertado na janela do PC: o soltar não viria mais
+  if (!on) soltarPC();
+  if (!on) aperto = null;
+  atualizarRealidade();
   aplicarPC();
   $('#menu').hidden = true;
+  vigiarVoltar(on);
   // a calibração mede a partir da borda física da tela: só vale em tela cheia (app aberto pela Tela de Início)
   const cheia = navigator.standalone || matchMedia('(display-mode: fullscreen)').matches || document.fullscreenElement;
   if (on) toast(cheia
-    ? 'Modo headset: celular na horizontal, encaixe e alinhe a linha branca com o entalhe da aba.'
+    ? state.perfil === 'vr-direto'
+      ? 'Headset: linha branca no meio do visor. Apps: olhe para baixo. Duas imagens? IPD no app Sistema.'
+      : 'Modo headset: celular na horizontal, encaixe e alinhe a linha branca com o entalhe da aba.'
     : 'Modo headset precisa de tela cheia: abra o Glass pelo ícone da Tela de Início (Compartilhar → Adicionar à Tela de Início).', 7000);
 }
 
@@ -402,6 +455,8 @@ const pc = { ok: false, tela: false, render: false }; // o que o PC oferece agor
 const controlando = () => !!(state.controle && pc.ok && codigoPC);
 const URL_PC = nativo ? 'pelo app 🖥 PC do início' : 'em https://localhost:8443/pc.html';
 const MSG_CODIGO = `O código do PC mudou. Escaneie de novo o QR ${URL_PC}.`;
+// no app, sem PC pareado, os botões do PC já abrem o leitor de QR (antes só mandavam procurar o app 🖥 PC)
+const escanearSemPC = () => !codigoPC && nativo && (enviarNativo({ tipo: 'escanear' }), true);
 
 function esquecerPC(msg) {
   codigoPC = null;
@@ -614,6 +669,17 @@ function centralizar() {
   if (os.info.mira.sensorT) novaFrente(); else referencia = null;
   os.trazerFrente(0);
 }
+// "Voltar" no headset (botão B do controle do VR Box no Chrome, ou o do Android; Esc no PC) chama voltar() em vez de sair do Glass.
+// CloseWatcher e não histórico: o Chrome só deixa o histórico segurar um Voltar por toque na tela, e um vigia por vez
+// pode ser recriado sem toque. Sem CloseWatcher (iPhone) não há botão Voltar para segurar.
+let vigiaVoltar = null;
+function vigiarVoltar(on) {
+  vigiaVoltar?.destroy();
+  vigiaVoltar = null;
+  if (!on || !window.CloseWatcher) return;
+  vigiaVoltar = new CloseWatcher();
+  vigiaVoltar.onclose = () => { vigiaVoltar = null; voltar(); vigiarVoltar(state.stereo); };
+}
 
 // No headset: a primeira mão em pinça clica/segura no que a mira aponta; a segunda cancela (é o gesto de centralizar)
 let maoOlhar = null;
@@ -647,9 +713,22 @@ function mostrarDof() {
 }
 
 // ---------- mundos (panoramas 360°) ----------
+// "Realidade" no visor fechado (VR Box): a câmera traseira dentro dos olhos (no HoloKit o mundo real aparece pelo vidro).
+// Escolher a Realidade liga a câmera se ela estiver desligada.
+async function atualizarRealidade() {
+  const quer = state.stereo && perfilDe(state.perfil).reflexoes === 0 && !state.mundo;
+  if (quer && (!video.srcObject || state.facing !== 'environment')) {
+    try { await setCamera('environment'); } catch { toast('Sem câmera, a Realidade fica escura. Permita a câmera para o Glass.', 6000); }
+  }
+  const agora = state.stereo && perfilDe(state.perfil).reflexoes === 0 && !state.mundo; // pode ter mudado na espera
+  scene3d.setRealidade(agora && video.srcObject ? video : null);
+}
+let ultimoMundo = null; // para o item Realidade do dock voltar ao mundo de antes
 async function setMundo(id) {
   state.mundo = os.info.mundo = MUNDOS.some((m) => m.id === id) ? id : null;
+  if (state.mundo) ultimoMundo = state.mundo;
   os.salvarAgora();
+  atualizarRealidade();
   document.body.classList.toggle('mundo', !!state.mundo); // com mundo a câmera some (realidade virtual)
   try { await scene3d.setMundo(state.mundo && await urlArquivo(`/mundos/${state.mundo}.jpg`, 'image/jpeg')); } catch (e) { toast(`Não deu para abrir o mundo: ${e.message}`, 6000); }
 }
@@ -664,9 +743,20 @@ let editando = null;
 function acaoOS(nome, arg) {
   ({
     mundo: () => setMundo(arg),
+    realidade: () => { // dock: câmera ⇄ último mundo
+      const id = state.mundo ? null : ultimoMundo ?? MUNDOS[0].id;
+      setMundo(id);
+      toast(id ? `Mundo: ${MUNDOS.find((m) => m.id === id).nome}` : 'Realidade: a câmera de trás', 2000);
+    },
     listarPC,
     escanearPC: () => enviarNativo({ tipo: 'escanear' }),
     mouse: () => actions.controle(),
+    arrastarPC: () => {
+      state.arrastarPC = !state.arrastarPC;
+      if (!state.arrastarPC) soltarPC();
+      os.info.pc = { ...os.info.pc, arrastar: state.arrastarPC };
+      toast(state.arrastarPC ? 'Arrastar ligado: R1 aperta no Windows, a mira arrasta, R1 de novo solta' : 'Arrastar desligado: R1 volta a só clicar', 3500);
+    },
     abrirFonte: () => { os.abrir('pcfonte', { fonte: arg.id, nome: arg.nome }); aplicarPC(); },
     editarNota: () => {
       if (state.stereo) return toast('Para digitar, saia do modo headset e use o teclado do celular.', 6000);
@@ -687,15 +777,18 @@ function acaoOS(nome, arg) {
     miraTempo: () => setMira({ ms: ajustarMs(miraCfg().ms, arg) }),
     confirmacao: () => actions.confirmacao(),
     distorcao: () => ajustarDistorcao(arg * 0.02), // teste de alinhamento do visor direto (🩺)
-    mover: () => { // mover sem pinça: aviso com Cancelar na tela (no headset, o Cancelar fica acima do dock)
-      $('#mover').hidden = !arg.ativo;
-      if (!arg.ativo) toast(arg.confirmado ? 'Janela fixada aqui.' : 'Movimento cancelado: a janela voltou.');
+    mover: () => { // mover (ou mudar o tamanho) sem pinça: aviso com Cancelar na tela (no headset, o Cancelar fica acima do dock)
+      $('#mover').hidden = !arg.ativo || state.stereo;
+      $('#mover span').textContent = arg.tamanho ? 'Mudando o tamanho: afaste ou aproxime do centro da janela' : 'Movendo a janela: pare para fixar';
+      if (arg.ativo && state.stereo) toast(`${arg.tamanho ? 'Mudando o tamanho: olhe para fora ou para o centro' : 'Movendo: a janela segue a mira'} · R1 fixa · R2 cancela`, 6e5);
+      if (!arg.ativo) toast(arg.confirmado ? (arg.tamanho ? 'Tamanho fixado.' : 'Janela fixada aqui.') : `${arg.tamanho ? 'Tamanho' : 'Movimento'} cancelado: a janela voltou.`, 2000);
     },
+    ipd: () => ajustarIPD(arg),
     janelas: () => aplicarPC(),
     seguir: () => { // Fixa ↔ Acompanhar (por janela)
       const msg = arg.ligado ? `${arg.nome}: acompanhando · fica ao lado da vista; arraste a barra para mudar o lugar`
         : `${arg.nome}: fixa · voltou para onde estava`;
-      if (state.stereo) os.aviso(msg); else toast(msg, 4000);
+      toast(msg, 4000);
     },
   })[nome]?.();
 }
@@ -706,8 +799,76 @@ $('#editor').addEventListener('click', (e) => {
   $('#editor').hidden = true;
   editando = null;
 });
+// controle do VR Box no app Android (glass-os/plugins/controle-vr.js): R1/A aperta e solta no headset, R2/B volta; C/D são
+// o volume do próprio Android
+let ultimoVoltar = 0, segurandoPC = false; // arrastar no Windows por dois toques: o botão do mouse do PC está apertado
+function soltarPC() { if (segurandoPC) { botaoPC('u'); segurandoPC = false; toast('Solto no Windows.', 1200); } }
+function botaoControle(b) {
+  if (b === 'voltar') { // sem nada para desfazer, centralizar pede dois toques: um a mais não reorganiza tudo sem querer
+    const agora = performance.now(), duplo = agora - ultimoVoltar < 700;
+    ultimoVoltar = agora;
+    if (!algoParaVoltar() && !duplo) { bip('nada'); return toast('R2 de novo para centralizar as janelas', 1500); }
+    bip('voltar');
+    return voltar();
+  }
+  if (b.startsWith('rolar')) { if (pontoPC()) rolarPC(Number(b.slice(5))); return; } // direcional: rola a janela do PC sob a mira
+  if (b.startsWith('zoom')) { // direcional para os lados: lupa na janela do PC sob a mira
+    const z = pontoPC() && os.lupa(os.olharSobre.j, Number(b.slice(4)));
+    if (z) toast(z > 1 ? `Lupa ${String(z).replace('.', ',')}× · olhe a borda para andar · R2 sai` : 'Lupa desligada', 1500);
+    return;
+  }
+  if (b === 'aperta' && state.stereo) {
+    if (segurandoPC) { const q = pontoPC(); if (q) miraPC(...q); soltarPC(); bip('ok'); return; } // 2º toque: solta onde a mira está
+    const p = pontoPC();
+    if (p && state.arrastarPC) { // 1º toque: aperta e segura; a mira arrasta até o próximo toque
+      miraPC(...p); botaoPC('d'); segurandoPC = true; bip('ok');
+      return toast('Arrastando no Windows · R1 solta', 6e5);
+    }
+    if (p) { miraPC(...p); botaoPC('d'); aperto = { pc: true }; bip('ok'); return; } // janela do PC: aperta o mouse do PC ali
+    aperto = { t: performance.now(), consumido: !!os.movendo };
+    if (aperto.consumido) bip('ok'); // fixa a janela que estava movendo
+    os.olhar('down'); // movendo uma janela: ela fica aqui; senão aperta o que a mira aponta (segurando, arrasta)
+  } else if (b === 'solta' && aperto) {
+    const a = aperto;
+    aperto = null;
+    if (a.pc) return botaoPC('u'); // sempre solta: o botão do mouse do PC nunca fica preso
+    if (a.consumido) return;
+    if (performance.now() - a.t >= 250) { bip('ok'); return os.olhar('up'); } // segurou: arrastou e larga aqui
+    // toque curto (o controle do VR Box aperta e solta em ~3 ms, sem segurar): clique como Espaço/Enter, em que a
+    // barra da janela começa a mover junto com a mira e o próximo toque a larga
+    os.olhar('cancel');
+    bip(os.confirmar('olhar') ? 'ok' : 'nada');
+  }
+}
+// ponto (0–1) sob a mira da cabeça numa janela do PC (Tela inteira ou janela solta), no headset, com o PC
+// conectado: [x, y, fonte]; null fora delas
+function pontoPC() {
+  const h = state.stereo && pc.ok && codigoPC && os.olharSobre;
+  if (!(h && h.parte === 'conteudo' && h.j.appId === 'pcfonte' && h.j.video)) return null;
+  const c = os.conteudoUV(h); // com a lupa, o ponto do Windows sob a mira é outro
+  return [c.x, 1 - c.y, h.j.fonte];
+}
+let ultimoPontoPC = null;
+function seguirMiraPC() { // a cada quadro: o mouse do PC vai aonde se olha (só quando muda)
+  const p = pontoPC(), u = ultimoPontoPC;
+  if (p && (!u || u[2] !== p[2] || Math.hypot(p[0] - u[0], p[1] - u[1]) > 0.002)) miraPC(...p);
+  ultimoPontoPC = p;
+}
+// Voltar (R2/B do controle, Voltar do Android no headset, Esc no PC): desfaz o que está por cima; sem nada, centraliza.
+// Não fecha janelas: um toque sem querer não perde nada.
+const algoParaVoltar = () => !!(segurandoPC || os.movendo || os.menuAberto || os.cinema || os.comLupa || !$('#menu').hidden || $('#dock').classList.contains('apps-abertos'));
+function voltar() {
+  if (segurandoPC) soltarPC(); // o Windows não tem desfazer arraste: R2 solta onde está
+  else if (os.movendo) os.cancelarMover();
+  else if (os.menuAberto) os.fecharMenu();
+  else if (os.cinema) os.sairCinema();
+  else if (os.comLupa) os.sairLupa();
+  else if (!$('#menu').hidden || $('#dock').classList.contains('apps-abertos')) popover(null);
+  else centralizar();
+}
 // o app (glass-os/) avisa por aqui: QR do PC escaneado
 window.glassNativo.evento = (m) => {
+  if (m.tipo === 'controle') return botaoControle(m.botao);
   // o leitor de QR do app usa a câmera: ao voltar, religa a do motor se ela parou
   if (video.srcObject && video.srcObject.getVideoTracks()[0]?.readyState !== 'live') setCamera(state.facing).catch(() => {});
   if (m.tipo !== 'parear' || !/^[A-Z2-9]{8}$/.test(m.codigo)) return;
@@ -720,7 +881,7 @@ window.glassNativo.evento = (m) => {
 };
 
 const actions = {
-  controle: () => { state.controle = !state.controle; aplicarPC(); },
+  controle: () => { if (escanearSemPC()) return; state.controle = !state.controle; aplicarPC(); },
   parear: () => {
     const c = $('#codigo-pc').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (c.length !== 8) return toast(`O código tem 8 letras/números: veja em ${URL_PC}`, 6000);
@@ -745,7 +906,7 @@ const actions = {
     setCast(state.cast, video.srcObject, castInfo);
     if (state.cast) toast('Transmitindo para o PC. No computador abra: https://localhost:8443/espelho.html', 8000);
   },
-  tela: () => { const j = janelaTela(); if (j) os.fechar(j); else os.abrir('pcfonte', { fonte: 'tela', nome: 'Tela do PC' }); },
+  tela: () => { if (escanearSemPC()) return; const j = janelaTela(); if (j) os.fechar(j); else os.abrir('pcfonte', { fonte: 'tela', nome: 'Tela do PC' }); },
   frente: () => { os.trazerFrente(); popover(null); },
   gpuPC: () => { state.gpuPC = !state.gpuPC; aplicarPC(); },
   mira: () => setMira({ ligada: !miraCfg().ligada, pausada: false }),
@@ -809,9 +970,12 @@ let ajusteDist = {}; // id do perfil → [k1, k2] medido pelo usuário no teste 
 function setPerfil(id, { salvar = true } = {}) {
   state.perfil = PERFIS[id] ? id : 'holokit';
   scene3d.setPerfil(state.perfil, ajusteDist[state.perfil]);
+  carregarIPD();
   os.info.perfil = { tipo: state.perfil, distorcao: scene3d.perfil.distorcao, nome: scene3d.perfil.nome };
   os.sujo();
   if (state.perfil === 'vr-direto') { state.optical = true; document.body.classList.add('optical'); } // VR: fundo preto, sem câmera
+  document.body.classList.toggle('vr-box', state.perfil === 'vr-direto'); // barra do headset só na faixa fora das lentes
+  atualizarRealidade();
   if (salvar) try { localStorage.setItem('glass.perfil', JSON.stringify({ id: state.perfil, ajusteDist })); } catch { /* sem armazenamento */ }
   if (diag.estado.padrao) diag.padrao(true); // o padrão de alinhamento acompanha o perfil
   syncMenu();
@@ -887,16 +1051,11 @@ for (const b of document.querySelectorAll('[data-act]')) {
     syncMenu();
   });
 }
+$('#c-pc').addEventListener('click', () => { if (!escanearSemPC()) os.abrir('pc'); });
 for (const b of document.querySelectorAll('[data-panel]')) {
   b.addEventListener('click', () => setPanel(b.dataset.panel, $(`#${b.dataset.panel}`).hidden));
 }
-for (const b of document.querySelectorAll('[data-ipd]')) {
-  b.addEventListener('click', () => {
-    state.ipd = Math.min(74, Math.max(54, state.ipd + Number(b.dataset.ipd))); // faixa do SDK HoloKit (MIT)
-    scene3d.setIPD(state.ipd / 1000);
-    $('#ipd').textContent = `${state.ipd} mm`;
-  });
-}
+for (const b of document.querySelectorAll('[data-ipd]')) b.addEventListener('click', () => ajustarIPD(Number(b.dataset.ipd)));
 // dock único (fora do headset): os mesmos apps do dock 3D, os modos e o Mais. Um painel sob demanda por vez.
 function popover(qual) { // 'menu' | 'apps' | null
   $('#menu').hidden = qual !== 'menu';
@@ -917,11 +1076,33 @@ $('#menu-btn').addEventListener('click', () => popover($('#menu').hidden ? 'menu
 $('#apps-btn').addEventListener('click', () => popover($('#dock').classList.contains('apps-abertos') ? null : 'apps'));
 
 // ---------- métricas ----------
+// Ajuda no lugar (headset): parar a mira ~1,2 s sobre algo mostra o que o R1 faz ali. Até 3 vezes por tipo de alvo.
+const DICAS = {
+  pc: 'R1 clica no Windows · ↑↓ rola · ←→ lupa',
+  barra: 'R1: mover esta janela',
+  canto: 'R1: mudar o tamanho desta janela',
+  fechar: 'R1: fechar a janela',
+  cinema: 'R1: tela grande à frente (R2 volta)',
+  seguir: (h) => (h.j.seguir ? 'R1: parar de acompanhar (fica fixa)' : 'R1: acompanhar a vista'),
+};
+const dica = { alvo: null, desde: 0, dada: false, vezes: {} };
+function dicaDaMira(agora) {
+  const h = state.stereo && !os.movendo && !segurandoPC ? os.olharSobre : null;
+  const tipo = h && (h.parte === 'conteudo' ? (h.j.video ? 'pc' : null) : h.parte?.startsWith('canto') ? 'canto' : h.parte);
+  const k = tipo && `${h.j?.id}|${tipo}`;
+  if (k !== dica.alvo) Object.assign(dica, { alvo: k, desde: agora, dada: false });
+  if (!k || !DICAS[tipo] || dica.dada || agora - dica.desde < 1200 || (dica.vezes[tipo] ?? 0) >= 3) return;
+  dica.dada = true;
+  dica.vezes[tipo] = (dica.vezes[tipo] ?? 0) + 1;
+  toast(typeof DICAS[tipo] === 'function' ? DICAS[tipo](h) : DICAS[tipo], 2500);
+}
 function renderLoop(t) {
   diag.quadro(t); // autodiagnóstico: mede o tempo entre os quadros reais da cena
   if (diag.estado.rodando) scene3d.forcarDesenho(); // a medição de fluidez desenha a cena inteira a cada quadro
   headsetPeloPC();
   if (!remotoVivo) scene3d.render(); // com o quadro do PC chegando, poupa a GPU e a bateria do celular
+  seguirMiraPC();
+  dicaDaMira(t);
   perf.frames++;
   requestAnimationFrame(renderLoop);
 }
@@ -1045,6 +1226,15 @@ document.addEventListener('visibilitychange', () => {
   video.play().catch(() => {});
   keepAwake(); // o wake lock é liberado quando a página fica oculta
 });
+
+// App no Android: abre direto no headset, sem a tela inicial (lá câmera e sensores não pedem toque; a câmera liga sozinha
+// se a Realidade pedir). "Sair do headset" volta à tela única até reabrir o app.
+if (appAndroid) {
+  $('#start').hidden = true;
+  ligarSensores();
+  keepAwake();
+  setStereo(true);
+}
 
 // Ponto de integração (JARVIS, app nativo, testes): window.glass.processHands aceita qualquer fonte de mãos.
 window.glass = { bus, engine, state, scene3d, os, diag, processHands, perf, actions, ligarSensores, calibrarPinca: calibrarPincaFluxo, setClique, setMira, setPerfil, sala, salaCfg, observarSala, get landmarker() { return landmarker; } };

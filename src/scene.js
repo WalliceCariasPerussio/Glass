@@ -11,7 +11,7 @@ import { createOS, OS } from './os.js';
 import { regiaoVisivel } from './acompanhar.js';
 import { manipulate } from './manip.js';
 import { headsetLayout, fatorDistorcao } from './headset.js';
-import { PERFIS, perfil as perfilDe } from './perfis.js'; // HoloKit (CAD) ou visor VR direto
+import { perfil as perfilDe } from './perfis.js'; // HoloKit (CAD) ou visor VR direto
 
 // posição dos blocos do número do quadro (px CSS a partir do canto superior esquerdo); main.js lê no celular
 export const SEQ = { x: 4, y: 4, lado: 8 };
@@ -61,6 +61,18 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
   scene.add(mundo);
   let mundoPedido = 0;
 
+  // Realidade no visor fechado (VR Box): a câmera traseira num quadro preso à cabeça, longe, atrás das janelas. Uma
+  // câmera só e 3DoF: os dois olhos veem a mesma imagem, sem profundidade.
+  // Campo horizontal da câmera que o Chrome abre para facingMode 'environment': no A23 é a ultra-angular (dumpsys
+  // media.camera: lente 1,3 mm, sensor 3,36 mm → 104,5°; a principal teria 66°). Com o campo certo nada fica pequeno.
+  // shortcut: valor só do A23; noutro celular medir (dumpsys) e pôr por aparelho, como o ppi em perfis.js
+  const REAL = { dist: 10, hfov: 2 * Math.atan(3.3576 / 2 / 1.3) };
+  const realidade = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ toneMapped: false, depthWrite: false }));
+  realidade.renderOrder = -1;
+  realidade.visible = false;
+  realidade.frustumCulled = false;
+  scene.add(realidade);
+
   // Glass OS: janelas espaciais, dock e mira (os.js). Recebe os ponteiros antes do cubo.
   const os = createOS(scene, { aoAcao });
 
@@ -68,7 +80,7 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
   const size = { w: 1, h: 1, dpr: 1 };
   const margens = { cima: 0, baixo: 0 }; // px da tela única cobertos por controles da página (barra de cima, dock)
   let view = null, forcar = true, ultimoDesenho = 0;
-  let otica = PERFIS.holokit; // perfil óptico ativo (src/perfis.js)
+  let otica = perfilDe('holokit'); // perfil óptico ativo (src/perfis.js)
   const qDesenhada = new Quaternion();
   const resize = () => {
     const v = view ?? { w: innerWidth, h: innerHeight, dpr: Math.min(devicePixelRatio, 2) }; // celular: 2x poupa bateria
@@ -139,11 +151,19 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
     // 3DoF: a câmera (celular na mão) e os olhos (headset) giram com a cabeça; os pontos das mãos vão junto
     camera.quaternion.copy(cabeca);
     hands.quaternion.copy(cabeca);
+    if (realidade.visible) {
+      const v = realidade.material.map.image, w = 2 * REAL.dist * Math.tan(REAL.hfov / 2);
+      realidade.scale.set(w, (w * (v.videoHeight || 9)) / (v.videoWidth || 16), 1);
+      realidade.position.set(0, 0, -REAL.dist).applyQuaternion(cabeca);
+      realidade.quaternion.copy(cabeca);
+    }
     // campo de visão real para o Glass OS dimensionar as janelas: óptica do headset ou câmera da tela
-    const lay = stereoOn ? headsetLayout(otica, size.w, view?.dpr ?? devicePixelRatio, ipd) : null;
+    const lay = stereoOn ? headsetLayout(otica, size.w, view?.dpr ?? devicePixelRatio, ipd, size.h) : null;
     if (lay) {
-      const [l, r, t, bb, n] = lay.olhos[0].frustum;
-      os.info.fovH = Math.atan(r / n) - Math.atan(l / n); os.info.fovV = Math.atan(t / n) - Math.atan(bb / n);
+      const [l, r, t, bb, n] = lay.olhos[0].frustum, k = otica.distorcao ?? [0, 0], max = MathUtils.degToRad(otica.fov_max_graus ?? 90);
+      // tangente na tela → ângulo visto pela lente, até o campo máximo do visor (VR Box: ~89° na horizontal)
+      const visto = (x) => Math.sign(x) * Math.min(max, Math.atan(Math.abs(x) * fatorDistorcao(x * x, k)));
+      os.info.fovH = visto(r / n) - visto(l / n); os.info.fovV = visto(t / n) - visto(bb / n);
     } else {
       os.info.fovV = MathUtils.degToRad(camera.fov);
       os.info.fovH = 2 * Math.atan(Math.tan(os.info.fovV / 2) * camera.aspect);
@@ -192,7 +212,8 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
   }
   // Visor direto: a lente simples estica as bordas (almofada). Cada olho é desenhado numa textura com um campo um pouco
   // maior e levado à tela com a distorção inversa (barril), centrada no eixo da lente (o centro da janela do olho).
-  const alvosOlho = [0, 1].map(() => new WebGLRenderTarget(1, 1, { samples: 4 }));
+  // sem MSAA: no Adreno 610 (A23) a resolução do MSAA em textura custa caro e o texto das janelas já vem de texturas
+  const alvosOlho = [0, 1].map(() => new WebGLRenderTarget(1, 1));
   const matDist = new ShaderMaterial({
     uniforms: { tex: { value: null }, dst: { value: new Vector4() }, src: { value: new Vector4() }, k: { value: new Vector2() }, centro: { value: new Vector2() } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
@@ -210,11 +231,15 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
   const cenaDist = new Scene(), camDist = new OrthographicCamera();
   cenaDist.add(new Mesh(new PlaneGeometry(1, 1), matDist));
   function olhoDistorcido(i, { x, y, w, h, posicao, frustum: [l, r, t, b, n] }, k) {
-    const cx = (l + r) / 2 / n, cy = (t + b) / 2 / n; // eixo da lente = centro da janela do olho
-    const rx = (r - l) / 2 / n, ry = (t - b) / 2 / n, s = Math.max(1, fatorDistorcao(rx * rx + ry * ry, k)); // campo extra
-    const L = (cx - rx * s) * n, R = (cx + rx * s) * n, T = (cy + ry * s) * n, B = (cy - ry * s) * n;
+    // eixo da lente = eixo do olho (visor direto: eixos = IPD), tangente 0; a janela pode não ser centrada nele (vai até
+    // a borda da tela). A textura cobre o que a lente mostra em cada borda, até o campo máximo do visor.
+    const tMax = otica.fov_max_graus ? Math.tan(MathUtils.degToRad(otica.fov_max_graus)) : Infinity;
+    const ex = Math.max(-l, r) / n, ey = Math.max(t, -b) / n; // o canto mais longe de cada lado puxa a borda
+    const visto = (e, o) => Math.min(tMax, e * fatorDistorcao(e * e + o * o, k));
+    const L = -visto(-l / n, ey) * n, R = visto(r / n, ey) * n, T = visto(t / n, ex) * n, B = -visto(-b / n, ex) * n;
     const cam = eyes[i], dpr = renderer.getPixelRatio(), rt = alvosOlho[i];
-    const lw = Math.min(4096, Math.round(w * dpr * s)), lh = Math.min(4096, Math.round(h * dpr * s));
+    // mesma densidade da tela no centro da lente (lá a distorção é 1)
+    const lw = Math.min(4096, Math.round((w * dpr * (R - L)) / (r - l))), lh = Math.min(4096, Math.round((h * dpr * (T - B)) / (t - b)));
     if (rt.width !== lw || rt.height !== lh) rt.setSize(lw, lh);
     cam.projectionMatrix.makePerspective(L, R, T, B, n, 50);
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
@@ -227,7 +252,7 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
     renderer.render(scene, cam);
     renderer.setRenderTarget(null);
     const u = matDist.uniforms;
-    u.tex.value = rt.texture; u.k.value.set(k[0], k[1]); u.centro.value.set(cx, cy);
+    u.tex.value = rt.texture; u.k.value.set(k[0], k[1]); u.centro.value.set(0, 0);
     u.dst.value.set(l / n, r / n, t / n, b / n); u.src.value.set(L / n, R / n, T / n, B / n);
     renderer.setScissorTest(true);
     renderer.setScissor(x, y, w, h);
@@ -280,7 +305,7 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
   const m4 = new Matrix4();
   function renderRemoto(video, delta) {
     if (texRemoto?.image !== video) { texRemoto?.dispose(); texRemoto = new VideoTexture(video); }
-    const { olhos, marca: m } = headsetLayout(otica, size.w, devicePixelRatio, ipd);
+    const { olhos, marca: m } = headsetLayout(otica, size.w, devicePixelRatio, ipd, size.h);
     reproj.uniforms.tex.value = texRemoto;
     reproj.uniforms.delta.value.setFromMatrix4(m4.makeRotationFromQuaternion(delta));
     renderer.setScissorTest(false);
@@ -322,13 +347,13 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
     setHead(q) { cabeca.copy(q); },
     // estado para o renderizador do PC (o celular é a fonte da verdade; o PC só desenha)
     getEstado: () => ({
-      view: { w: size.w, h: size.h, dpr: devicePixelRatio }, stereo: stereoOn, ipd, cabeca: cabeca.toArray(), perfil: otica.tipo, distorcao: otica.distorcao,
+      view: { w: size.w, h: size.h, dpr: devicePixelRatio }, stereo: stereoOn, ipd, cabeca: cabeca.toArray(), perfil: otica.tipo, distorcao: otica.distorcao, ppi: otica.ppi,
       cubo: { v: cube.visible, p: cube.position.toArray(), q: cube.quaternion.toArray(), s: cube.scale.x },
     }),
     setEstado(e) {
       view = e.view; resize();
       stereoOn = e.stereo; ipd = e.ipd; cabeca.fromArray(e.cabeca);
-      if (e.perfil) otica = { ...perfilDe(e.perfil), distorcao: e.distorcao ?? perfilDe(e.perfil).distorcao }; // o PC desenha com a óptica do celular
+      if (e.perfil) otica = { ...perfilDe(e.perfil), distorcao: e.distorcao ?? perfilDe(e.perfil).distorcao, ...(e.ppi && { ppi: e.ppi }) }; // o PC desenha com a óptica e a tela do celular
       cube.visible = e.cubo.v;
       // tela do PC onde o celular a desenha (fixa, acompanhando ou presa ao cômodo: quem decide é o celular)
       const jt = e.tela?.pose && os.janelas.find((x) => x.fonte === 'tela');
@@ -372,6 +397,18 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
       os.setFundo(t.image); // vidro fosco das janelas
       forcar = true;
     },
+    // vídeo da câmera como Realidade no headset fechado; null esconde
+    setRealidade(video) {
+      const m = realidade.material;
+      if ((m.map?.image ?? null) !== video) {
+        m.map?.dispose();
+        m.map = video && Object.assign(new VideoTexture(video), { colorSpace: SRGBColorSpace });
+        m.needsUpdate = true;
+      }
+      realidade.visible = !!video;
+      forcar = true;
+    },
+    get realidade() { return realidade; },
     escurecerMundo(on) { mundo.material.color.setScalar(on ? 0.25 : 1); forcar = true; }, // modo cinema
     get mundo() { return mundo; },
   };

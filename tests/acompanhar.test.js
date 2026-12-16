@@ -96,4 +96,8 @@ test('virar a cabeça para olhar a janela não a faz fugir; apontada, ela espera
   const fora = { ...seg, indo: false }, longe = { x: seg.x - G(10), y: seg.y };
   assert.equal(passoSeguir(fora, longe, { reg, tam: TAM, dt: 1 / 60, apontada: true }).indo, false);
   assert.equal(passoSeguir(fora, longe, { reg, tam: TAM, dt: 1 / 60, apontada: false }).indo, true);
+  // já andando e a mira entra nela: para na hora (não foge de quem quer ler ou clicar), sem sair do limite da vista
+  const andando = passoSeguir({ ...seg, indo: true }, longe, { reg, tam: TAM, dt: 1 / 60, apontada: true });
+  assert.equal(andando.indo, false);
+  assert.ok(Math.abs(andando.x - longe.x) < 1e-9 && Math.abs(andando.y - longe.y) < 1e-9, 'fica onde estava');
 });

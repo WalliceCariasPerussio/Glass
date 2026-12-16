@@ -132,6 +132,47 @@ test('mover janela sem pinça (Espaço): seleciona a barra, move e fixa com a te
   expect(erros).toEqual([]);
 });
 
+test('controle do VR Box (só clica, não segura) no headset: toque no canto muda o tamanho pela mira, toque fixa; R2 devolve', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.evaluate(() => {
+    const G = Math.PI / 180;
+    window.olhar = (yaw, pitch) => { // cabeça para (rumo, inclinação) em graus
+      const sy = Math.sin((yaw * G) / 2), cy = Math.cos((yaw * G) / 2), sx = Math.sin((pitch * G) / 2), cx = Math.cos((pitch * G) / 2);
+      glass.scene3d.setHead({ x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx });
+    };
+    window.rumo = (obj) => { const v = obj.getWorldPosition(obj.position.clone()), n = v.length(); return [Math.atan2(-v.x, -v.z) / G, Math.asin(v.y / n) / G]; };
+    glass.os.info.mira.sensorT = performance.now() + 1e9; // sensores de movimento sempre vivos (sem depender de timer sob carga)
+    glass.setPerfil('vr-direto');
+    glass.actions.stereo();
+    [...glass.os.janelas].forEach(glass.os.fechar);
+    glass.os.abrir('notas', { yaw: 0, pitch: 0, w: 0.5, dist: 1 });
+    window.olhar(0, 0);
+  });
+  await page.waitForFunction(() => glass.os.info.headset && glass.os.janelas[0]?.grupo.visible);
+  const largura = () => page.evaluate(() => glass.os.janelas[0].alvo.w), w0 = await largura();
+  const toque = () => page.evaluate(() => ['aperta', 'solta'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
+  const pegarCanto = async () => { // mira na alça do canto de baixo à direita (um pouco para fora do conteúdo) e toca
+    const [y, x] = await page.evaluate(() => window.rumo(glass.os.janelas[0].p.cantoDHit));
+    await page.evaluate(([y, x]) => window.olhar(y - 1, x - 1), [y, x]);
+    await expect.poll(() => page.evaluate(() => glass.os.olharSobre?.parte)).toBe('cantoD');
+    await toque();
+    await expect.poll(() => page.evaluate(() => glass.os.movendo?.tamanho)).toBe(true);
+    await page.evaluate(([y, x]) => window.olhar(y - 7, x - 5), [y, x]); // olha para fora do centro da janela
+  };
+  await pegarCanto();
+  await expect.poll(largura).toBeGreaterThan(w0 * 1.1);
+  await toque(); // fixa
+  expect(await page.evaluate(() => glass.os.movendo)).toBeNull();
+  const w1 = await largura();
+  expect(w1).toBeGreaterThan(w0 * 1.1);
+  await pegarCanto();
+  await expect.poll(largura).toBeGreaterThan(w1 * 1.05);
+  await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'voltar' })); // R2: cancela
+  expect(await page.evaluate(() => glass.os.movendo)).toBeNull();
+  expect(await largura()).toBeCloseTo(w1, 5); // o tamanho de antes
+  expect(erros).toEqual([]);
+});
+
 test('mover janela sem pinça (permanência): selecionar a barra, mover e parar fixa; perda da mão e Cancelar devolvem', async ({ page }) => {
   const erros = await abrir(page);
   await page.evaluate(() => { glass.setClique('apontar'); glass.setMira({ confirmacao: 'permanencia' }); });
