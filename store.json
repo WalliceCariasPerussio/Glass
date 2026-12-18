@@ -12,12 +12,21 @@
       "appPermissions": {
         "entitlements": [],
         "privacy": {
-          "NSCameraUsageDescription": "O Glass usa a câmera para ver suas mãos. As imagens ficam no celular.",
+          "NSMotionUsageDescription": "O Glass usa os sensores de movimento para manter as janelas paradas quando você vira a cabeça.",
           "NSLocalNetworkUsageDescription": "O Glass conversa com o seu PC na rede local quando você pede.",
-          "NSMotionUsageDescription": "O Glass usa os sensores de movimento para manter as janelas paradas quando você vira a cabeça."
+          "NSCameraUsageDescription": "O Glass usa a câmera para ver suas mãos. As imagens ficam no celular."
         }
       },
       "versions": [
+        {
+          "version": "1.0.2",
+          "buildVersion": "8",
+          "date": "2026-12-18T21:15:12Z",
+          "size": 28452819,
+          "sha256": "46563c30ea599dcb419b2f89337d56dcab6ac8a99fe019e4ff5acb33396ad99a",
+          "minOSVersion": "16.4",
+          "downloadURL": "https://github.com/WalliceCariasPerussio/Glass/releases/download/v1.0.2-8/Glass.ipa"
+        },
         {
           "version": "1.0.1",
           "buildVersion": "7",
