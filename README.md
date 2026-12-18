@@ -115,6 +115,25 @@ O app fala com o PC por HTTP na porta **8442** da rede local, porque o WebView d
 
 **Prints de comparação do visual:** `npm run prints` gera os três cenários (início, mundos, mesa) em 1440×810 em `prints-glass/depois/`. Os originais ficam na raiz de `prints-glass/`.
 
+## Glass OS no Android com o controle do VR Box
+
+Estas instruções valem para o app Android com o motor atualizado. No Chrome, o Android trata parte dos botões como mouse e as funções mudam.
+
+Pareie o controle e entre no headset. Olhe para baixo para encontrar a bandeja de apps. O ícone sob a mira aumenta e os vizinhos escurecem. Um ponto abaixo do ícone indica que o app está aberto. Pare a mira por cerca de um segundo para ler a dica de uso.
+
+| Objetivo | Como fazer |
+| --- | --- |
+| Abrir um app ou trazer a janela de volta | Mire no ícone e aperte **R1/A**. |
+| Recuperar uma janela encoberta, inclusive do Windows | Abra **Sistema → Janelas**. Use **↑↓** para trocar de página e **R1/A** no nome da janela para trazê-la à frente. **Voltar** retorna ao painel do Sistema. |
+| Acessar a parte da janela coberta pela bandeja | Aperte **R2/B** para esconder a bandeja. Para exibi-la de novo, olhe acima dela e depois para baixo. |
+| Mover uma janela | Aperte **R1** sobre a barra inferior, olhe para o novo lugar e aperte **R1** de novo. **R2/B** cancela o movimento e restaura o tamanho anterior. |
+| Ajustar o tamanho | Mire na janela e use **←/→**. Também funciona durante o movimento. |
+| Recuperar uma janela fechada pelo × | Aperte **R2** em até 6 segundos. Se houver um menu ou modo ativo, o botão sai dele primeiro. |
+| Centralizar as janelas | Sem nada pendente para desfazer, aperte **R2 duas vezes** em menos de 700 ms, sem outro comando entre os toques. |
+| Percorrer a lista de janelas do PC | Mire no painel **PC** e use **↑/↓** para mudar de página. |
+| Ler uma nota longa | Mire em **Notas** e use **↑/↓** ou selecione as setas ao lado do título. Para digitar, saia do headset e toque em **Editar**. |
+| Usar uma transmissão do Windows | Mire no vídeo. **R1** clica, **↑/↓** rola, **←/→** ajusta a lupa e **R2** sai da lupa. |
+
 ## Verificação automática (a cada entrega)
 
 `npm run verificar` roda, em sequência, tudo o que dá para testar sem o aparelho:

@@ -9,6 +9,7 @@ import { createScene, SEQ } from './scene.js';
 import { setCast } from './cast.js';
 import { criarRecebedor } from './telapc.js';
 import { APPS, MUNDOS } from './apps.js';
+import { dicaR1, tipoDica } from './os.js';
 import { CORES, iconeSVG } from './icones.js';
 import { createDiagnostico } from './diagnostico.js';
 import { ajustarMs, criarPermanencia } from './permanencia.js';
@@ -238,9 +239,9 @@ addEventListener('keydown', (e) => {
   if (e.repeat || !['Space', 'Enter', 'NumpadEnter'].includes(e.code) || e.target.closest?.('input, textarea, [contenteditable]')) return;
   if (!os.info.mira.maoAtiva && !os.mira.visible && !os.movendo) return; // sem ponteiro: deixa a tecla para a página
   e.preventDefault();
-  if (!confirmarAgora()) toast('Nada destacado para confirmar.', 1500);
+  if (confirmarAgora() === false) toast('Nada destacado para confirmar.', 1500); // null: recusado, e o motivo já apareceu
 });
-$('#confirmar').addEventListener('click', () => { if (!confirmarAgora()) toast('Aponte para um botão e toque em Confirmar.', 2500); });
+$('#confirmar').addEventListener('click', () => { if (confirmarAgora() === false) toast('Aponte para um botão e toque em Confirmar.', 2500); });
 setInterval(() => { // o botão Confirmar aparece na tela única para quem usa sem pinça (mira da cabeça ou pinça desligada)
   const semPinca = state.clique === 'apontar' || os.mira.visible || !!os.movendo;
   const ver = !state.stereo && !controlando() && semPinca && (os.mira.visible || os.info.mira.maoAtiva || !!os.movendo);
@@ -427,9 +428,7 @@ function setStereo(on) {
   referencia = null; // a frente passa a ser para onde você olha ao trocar de modo
   enviarNativo({ tipo: 'paisagem', on }); // no app: trava na horizontal durante o headset
   if (on) acenderBarra();
-  if (!on && aperto?.pc) botaoPC('u'); // saiu com o R1 apertado na janela do PC: o soltar não viria mais
-  if (!on) soltarPC();
-  if (!on) aperto = null;
+  else cancelarPendentes(); // saiu do headset: o R1, o 2º R2 e a pinça na mira não chegam mais
   atualizarRealidade();
   aplicarPC();
   $('#menu').hidden = true;
@@ -565,7 +564,7 @@ function aplicarPC() {
 // ---------- headset desenhado na placa de vídeo do PC (Glass para Windows) ----------
 // O celular manda pose + estado; o PC devolve o quadro estéreo pronto. Sem quadros novos, o celular desenha sozinho.
 const remotoVideo = $('#remoto');
-let canalRemoto = null, remotoConectado = null, ultimoQuadroRemoto = 0, remotoVivo = false;
+let canalRemoto = null, remotoConectado = null, ultimoQuadroRemoto = -Infinity, remotoVivo = false; // 0 daria "vivo" nos primeiros 500 ms
 const setRemoto = criarRecebedor('/render/', { aoCanal: (c) => { canalRemoto = c; }, avisos: false, baixaLatencia: true });
 const marcarQuadro = () => { ultimoQuadroRemoto = performance.now(); remotoVideo.requestVideoFrameCallback(marcarQuadro); };
 if ('requestVideoFrameCallback' in remotoVideo) remotoVideo.requestVideoFrameCallback(marcarQuadro);
@@ -742,6 +741,7 @@ async function listarPC() {
   os.info.pc = { ...os.info.pc, janelas: r?.ok ? await r.json() : null };
 }
 let editando = null;
+let dicasDockCobre = 0; // dock aberto sobre uma janela: as duas primeiras vezes explicam o R2
 function acaoOS(nome, arg) {
   ({
     mundo: () => setMundo(arg),
@@ -768,6 +768,8 @@ function acaoOS(nome, arg) {
       $('#editor-texto').focus();
     },
     centralizar,
+    // o dock abriu na frente de uma janela baixa demais para ele (limite de −40°): diz como liberar a janela, 2 vezes
+    dockCobre: () => { if (dicasDockCobre++ < 2) toast('Dock na frente da janela · R2 fecha o dock', 3000); },
     trazerFrente: () => os.trazerFrente(),
     layoutInicial: () => os.layoutInicial(),
     headset: () => setStereo(!state.stereo),
@@ -780,13 +782,18 @@ function acaoOS(nome, arg) {
     confirmacao: () => actions.confirmacao(),
     distorcao: () => ajustarDistorcao(arg * 0.02), // teste de alinhamento do visor direto (🩺)
     mover: () => { // mover (ou mudar o tamanho) sem pinça: aviso com Cancelar na tela (no headset, o Cancelar fica acima do dock)
+      const acao = arg.tamanho ? 'mudar o tamanho' : 'mover a janela';
+      if (arg.recusado) return toast(`Sem sensor de movimento: não dá para ${acao} pela mira agora.`, 3000); // nem começa
       $('#mover').hidden = !arg.ativo || state.stereo;
       $('#mover span').textContent = arg.tamanho ? 'Mudando o tamanho: afaste ou aproxime do centro da janela' : 'Movendo a janela: pare para fixar';
-      if (arg.ativo && state.stereo) toast(`${arg.tamanho ? 'Mudando o tamanho: olhe para fora ou para o centro' : 'Movendo: a janela segue a mira'} · R1 fixa · R2 cancela`, 6e5);
-      if (!arg.ativo) toast(arg.confirmado ? (arg.tamanho ? 'Tamanho fixado.' : 'Janela fixada aqui.') : `${arg.tamanho ? 'Tamanho' : 'Movimento'} cancelado: a janela voltou.`, 2000);
+      // headset: o lembrete fica até fixar ou cancelar, mesmo com outros avisos no meio (os.avisoFixo)
+      if (arg.ativo && state.stereo) os.avisoFixo(`${arg.tamanho ? 'Mudando o tamanho: olhe para fora ou para o centro' : 'Movendo: a janela segue a mira'} · R1 fixa · R2 cancela`);
+      if (!arg.ativo) os.avisoFixo(null);
+      if (!arg.ativo) toast(arg.confirmado ? (arg.tamanho ? 'Tamanho fixado.' : 'Janela fixada aqui.') : `${arg.motivo === 'sem-sensor' ? 'Sensor de movimento perdido: ' : ''}${arg.tamanho ? 'Tamanho' : 'Movimento'} cancelado: a janela voltou.`, arg.motivo ? 3000 : 2000);
     },
     ipd: () => ajustarIPD(arg),
     janelas: () => aplicarPC(),
+    fechou: () => { if (state.stereo) toast(`${arg.nome} fechada · R2 reabre`, 3000); }, // o Voltar do headset desfaz
     seguir: () => { // Fixa ↔ Acompanhar (por janela)
       const msg = arg.ligado ? `${arg.nome}: acompanhando · fica ao lado da vista; arraste a barra para mudar o lugar`
         : `${arg.nome}: fixa · voltou para onde estava`;
@@ -803,18 +810,43 @@ $('#editor').addEventListener('click', (e) => {
 });
 // controle do VR Box no app Android (glass-os/plugins/controle-vr.js): R1/A aperta e solta no headset, R2/B volta; C/D são
 // o volume do próprio Android
-let ultimoVoltar = 0, segurandoPC = false; // arrastar no Windows por dois toques: o botão do mouse do PC está apertado
-function soltarPC() { if (segurandoPC) { botaoPC('u'); segurandoPC = false; toast('Solto no Windows.', 1200); } }
+const PRAZO_VOLTAR = 700; // ms entre os dois R2 que centralizam; o aviso fica na tela esse mesmo tempo
+// no cinema o dock some e o tamanho é fixo: como voltar (com a lupa do PC ligada, o 1º R2 sai dela; ver voltar())
+const r2Cinema = () => (os.comLupa ? 'R2 sai da lupa, outro R2 volta às janelas e ao dock' : 'R2 volta às janelas e ao dock');
+// -Infinity = sem 1º toque (com 0, um R2 nos primeiros 700 ms do app virava duplo falso)
+let ultimoVoltar = -Infinity, segurandoPC = false; // arrastar no Windows por dois toques: o botão do mouse do PC está apertado
+let r1NoVazio = 0; // R1 sem nada na mira: as duas primeiras vezes explicam
+function soltarPC() { if (segurandoPC) { botaoPC('u'); segurandoPC = false; os.avisoFixo(null); toast('Solto no Windows.', 1200); } }
+// O soltar não chega mais (app minimizado ou fora do headset): solta o mouse do PC uma vez só e descarta o 1º R2 e o
+// R1/pinça segurando a mira, sem clicar (cancel, não up). sempre: solta mesmo sem R1 (a pinça do Mouse por gestos)
+function cancelarPendentes(sempre = false) {
+  if (segurandoPC) soltarPC(); else if (sempre || aperto?.pc) botaoPC('u');
+  ultimoVoltar = -Infinity; aperto = null; maoOlhar = null;
+  os.olhar('cancel');
+  os.limparMaos(); cancelarCapturas(); // pinça dos dedos nas janelas e no DOM: mesma causa, o soltar se perdeu
+}
 function botaoControle(b) {
+  if (b !== 'voltar') ultimoVoltar = -Infinity; // R1 ou direcional entre dois R2 desarma o 1º: centralizar só com R2 seguidos
   if (b === 'voltar') { // sem nada para desfazer, centralizar pede dois toques: um a mais não reorganiza tudo sem querer
-    const agora = performance.now(), duplo = agora - ultimoVoltar < 700, algo = algoParaVoltar();
-    ultimoVoltar = algo || duplo ? 0 : agora; // o toque que desfez algo não conta como o 1º do duplo
-    if (!algo && !duplo) { bip('nada'); return toast('R2 de novo para centralizar as janelas', 1500); }
+    const agora = performance.now(), duplo = agora - ultimoVoltar < PRAZO_VOLTAR, algo = algoParaVoltar();
+    ultimoVoltar = algo || duplo ? -Infinity : agora; // o toque que desfez algo não conta como o 1º do duplo
+    if (!algo && !duplo) { bip('nada'); return toast('R2 de novo para centralizar as janelas', PRAZO_VOLTAR); }
     bip('voltar');
     return voltar();
   }
-  if (b.startsWith('rolar')) { if (pontoPC()) rolarPC(Number(b.slice(5))); return; } // direcional: rola a janela do PC sob a mira
-  if (b.startsWith('zoom')) { // direcional para os lados: lupa na janela do PC sob a mira
+  if (b.startsWith('rolar')) { // direcional: rola a janela do PC sob a mira; numa janela local o app decide (lista do PC: página)
+    const n = Number(b.slice(5)), j = state.stereo && !os.movendo && os.olharSobre?.j;
+    if (pontoPC()) rolarPC(n);
+    else if (j) { const r = os.rolar(j, n); if (r != null) bip(r ? 'ok' : 'nada'); }
+    return;
+  }
+  if (b.startsWith('zoom')) { // direcional para os lados: lupa na janela do PC sob a mira; nas outras (ou movendo), o tamanho
+    // movendo, pontoPC() é null: a janela movida ganha da lupa; o tamanhoPasso usa ela mesmo com a mira em outra
+    if (state.stereo && !pontoPC() && (os.movendo || os.olharSobre?.j)) {
+      const ok = os.tamanhoPasso(os.olharSobre?.j, Number(b.slice(4)));
+      if (!ok && os.cinema) toast(`Na tela grande o tamanho é fixo · ${r2Cinema()}`, 1500);
+      return bip(ok ? 'ok' : 'nada');
+    }
     const z = pontoPC() && os.lupa(os.olharSobre.j, Number(b.slice(4)));
     if (z) toast(z > 1 ? `Lupa ${String(z).replace('.', ',')}× · olhe a borda para andar · R2 sai` : 'Lupa desligada', 1500);
     return;
@@ -824,7 +856,7 @@ function botaoControle(b) {
     const p = pontoPC();
     if (p && state.arrastarPC) { // 1º toque: aperta e segura; a mira arrasta até o próximo toque
       miraPC(...p); botaoPC('d'); segurandoPC = true; bip('ok');
-      return toast('Arrastando no Windows · R1 solta', 6e5);
+      return os.avisoFixo('Arrastando no Windows · R1 solta'); // fica até soltar, mesmo com outros avisos no meio
     }
     if (p) { miraPC(...p); botaoPC('d'); aperto = { pc: true }; bip('ok'); return; } // janela do PC: aperta o mouse do PC ali
     aperto = { t: performance.now(), consumido: !!os.movendo };
@@ -839,7 +871,15 @@ function botaoControle(b) {
     // toque curto (o controle do VR Box aperta e solta em ~3 ms, sem segurar): clique como Espaço/Enter, em que a
     // barra da janela começa a mover junto com a mira e o próximo toque a larga
     os.olhar('cancel');
-    bip(os.confirmar('olhar') ? 'ok' : 'nada');
+    const c = os.confirmar('olhar');
+    if (c) return bip('ok');
+    bip('nada');
+    if (c === null) return; // recusado (mover sem sensor): o aviso já diz por quê
+    if (!os.olharSobre && os.cinema) return toast(`Tela grande: ${r2Cinema()}`, 2500); // o dock não abre no cinema
+    // no vão entre dois ícones do dock: já está no lugar certo, só não acertou um ícone
+    if (!os.olharSobre && os.miraNaBandeja) return toast('Entre dois apps do dock: mire um ícone e aperte R1', 2000);
+    // perdido no visor (nada mesmo na mira): diz onde estão as coisas, só nas primeiras vezes
+    if (!os.olharSobre && r1NoVazio++ < 2) toast('Nada na mira · apps: olhe para baixo · R2 duas vezes centraliza as janelas', 3500);
   }
 }
 // ponto (0–1) sob a mira da cabeça numa janela do PC (Tela inteira ou janela solta), no headset, com o PC
@@ -859,14 +899,17 @@ function seguirMiraPC() { // a cada quadro: o mouse do PC vai aonde se olha (só
 }
 // Voltar (R2/B do controle, Voltar do Android no headset, Esc no PC): desfaz o que está por cima; sem nada, centraliza.
 // Não fecha janelas: um toque sem querer não perde nada.
-const algoParaVoltar = () => !!(segurandoPC || os.movendo || os.menuAberto || os.cinema || os.comLupa || !$('#menu').hidden || $('#dock').classList.contains('apps-abertos'));
+const algoParaVoltar = () => !!(segurandoPC || os.movendo || os.menuAberto || os.dockCobre || os.cinema || os.comLupa || !$('#menu').hidden || $('#dock').classList.contains('apps-abertos') || os.podeVoltarApp || os.podeReabrir);
 function voltar() {
   if (segurandoPC) soltarPC(); // o Windows não tem desfazer arraste: R2 solta onde está
   else if (os.movendo) os.cancelarMover();
   else if (os.menuAberto) os.fecharMenu();
+  else if (os.dockCobre) { os.fecharDock(); toast('Dock fechado · para abrir de novo, olhe acima dele e volte', 2500); } // a janela atrás fica livre
   else if (os.comLupa) os.sairLupa(); // antes do cinema: a lupa promete "R2 sai"
   else if (os.cinema) os.sairCinema();
   else if (!$('#menu').hidden || $('#dock').classList.contains('apps-abertos')) popover(null);
+  else if (os.podeVoltarApp) os.voltarApp(); // Sistema → Janelas: volta à tela do Sistema
+  else if (os.podeReabrir) { const j = os.reabrir(); if (j) toast(`${j.nome ?? j.app.nome}: reaberta no mesmo lugar`, 2000); }
   else centralizar();
 }
 // o app (glass-os/) avisa por aqui: QR do PC escaneado
@@ -1079,25 +1122,21 @@ $('#menu-btn').addEventListener('click', () => popover($('#menu').hidden ? 'menu
 $('#apps-btn').addEventListener('click', () => popover($('#dock').classList.contains('apps-abertos') ? null : 'apps'));
 
 // ---------- métricas ----------
-// Ajuda no lugar (headset): parar a mira ~1,2 s sobre algo mostra o que o R1 faz ali. Até 3 vezes por tipo de alvo.
-const DICAS = {
-  pc: () => (state.arrastarPC ? 'R1 começa a arrastar no Windows · R1 de novo solta' : 'R1 clica no Windows · ↑↓ rola · ←→ lupa'),
-  barra: 'R1: mover esta janela',
-  canto: 'R1: mudar o tamanho desta janela',
-  fechar: 'R1: fechar a janela',
-  cinema: 'R1: tela grande à frente (R2 volta)',
-  seguir: (h) => (h.j.seguir ? 'R1: parar de acompanhar (fica fixa)' : 'R1: acompanhar a vista'),
-};
+// Ajuda no lugar (headset): parar a mira ~1,2 s sobre algo mostra o que o R1 faz ali (dicaR1 em os.js). Até 3 vezes por
+// tipo de alvo; no dock, por item (cada um faz uma coisa)
 const dica = { alvo: null, desde: 0, dada: false, vezes: {} };
 function dicaDaMira(agora) {
   const h = state.stereo && !os.movendo && !segurandoPC ? os.olharSobre : null;
-  const tipo = h && (h.parte === 'conteudo' ? (h.j.video ? 'pc' : null) : h.parte?.startsWith('canto') ? 'canto' : h.parte);
+  const tipo = tipoDica(h);
   const k = tipo && `${h.j?.id}|${tipo}`;
   if (k !== dica.alvo) Object.assign(dica, { alvo: k, desde: agora, dada: false });
-  if (!k || !DICAS[tipo] || dica.dada || agora - dica.desde < 1200 || (dica.vezes[tipo] ?? 0) >= 3) return;
+  if (!k || dica.dada || agora - dica.desde < 1200 || (dica.vezes[tipo] ?? 0) >= 3) return;
+  const txt = dicaR1(h, { arrastarPC: state.arrastarPC, mundo: !!state.mundo, pausada: miraCfg().pausada, cinema: os.cinema,
+    aberto: (id) => os.janelas.some((j) => j.appId === id) });
   dica.dada = true;
+  if (!txt) return;
   dica.vezes[tipo] = (dica.vezes[tipo] ?? 0) + 1;
-  toast(typeof DICAS[tipo] === 'function' ? DICAS[tipo](h) : DICAS[tipo], 2500);
+  toast(txt, 2500);
 }
 function renderLoop(t) {
   diag.quadro(t); // autodiagnóstico: mede o tempo entre os quadros reais da cena
@@ -1226,7 +1265,7 @@ $('#start-sem-camera').addEventListener('click', () => {
 // iOS pausa a câmera ao sair do app; retoma ao voltar.
 document.addEventListener('visibilitychange', () => {
   // app minimizado: solta o botão do mouse do PC (arraste por dois toques, clique ou pinça), senão fica apertado no Windows
-  if (document.hidden) { if (segurandoPC) soltarPC(); else botaoPC('u'); return; }
+  if (document.hidden) return cancelarPendentes(true);
   if (!video.srcObject) return;
   video.play().catch(() => {});
   keepAwake(); // o wake lock é liberado quando a página fica oculta

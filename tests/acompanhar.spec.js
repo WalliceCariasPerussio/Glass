@@ -19,13 +19,13 @@ const naVista = (page, app) => page.evaluate((a) => glass.os.naVista(glass.os.ja
 const folga = (page, app) => page.evaluate((a) => {
   const j = glass.os.janelas.find((x) => x.appId === a), r = glass.os.info.vista, v = glass.os.naVista(j), R = 180 / Math.PI;
   const w = j.v.w * j.s, h = w * j.aspecto, d = j.v.dist;
-  const ex = Math.atan(w / 2 / d) * R, top = Math.atan(h / 2 / d) * R, bot = Math.atan((h / 2 + 0.048 * j.s) / d) * R;
+  const ex = (w / 2 / d) * R, top = Math.atan(h / 2 / d) * R, bot = Math.atan((h / 2 + 0.066 * j.s) / d) * R;
   return Math.min(v.x - ex - r.l * R, r.r * R - v.x - ex, v.y - bot - r.b * R, r.t * R - v.y - top);
 }, app);
 // o centro da vista (mira) livre: a borda de dentro da janela (ao lado ou em cima, se estiver embaixo) a ≥ 2,5° do meio
 const centroLivre = (page, app) => page.evaluate((a) => {
   const j = glass.os.janelas.find((x) => x.appId === a), v = glass.os.naVista(j), R = 180 / Math.PI, w = j.v.w * j.s;
-  return Math.max(Math.abs(v.x) - Math.atan(w / 2 / j.v.dist) * R, -v.y - Math.atan((w * j.aspecto) / 2 / j.v.dist) * R);
+  return Math.max(Math.abs(v.x) - (w / 2 / j.v.dist) * R, -v.y - Math.atan((w * j.aspecto) / 2 / j.v.dist) * R);
 }, app);
 const tocar = async (page, isMobile, [x, y]) => (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 async function abrir(page) {

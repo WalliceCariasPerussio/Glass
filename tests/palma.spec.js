@@ -124,6 +124,18 @@ test('palma esquerda abre o menu de apps; o clique não atravessa; escolher um a
   expect(await page.evaluate(() => glass.os.menuAberto)).toBe(true);
 
   // o dock continua acessível com o menu aberto
+  // A bandeja desce suavemente para dar espaço à calculadora. Meça o rumo já estabilizado.
+  await page.evaluate(async () => {
+    const d = glass.os.dock;
+    let inicio = performance.now(), pitch = d.rotation.x;
+    while (performance.now() - inicio < 150) {
+      await new Promise(requestAnimationFrame);
+      if (Math.abs(d.rotation.x - pitch) > 0.002) {
+        pitch = d.rotation.x;
+        inicio = performance.now();
+      }
+    }
+  });
   const dock = await page.evaluate(() => window.rumo(glass.os.dock.children.find((m) => m.userData.item === 'relogio')));
   await page.evaluate(([y, x]) => window.olhar(y, x), dock);
   await expect.poll(() => alvo(page)).toBe('dock|relogio');

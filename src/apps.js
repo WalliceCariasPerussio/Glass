@@ -82,7 +82,7 @@ export function criarUI(ctx, W, H) {
     icone: (id, x, y, t, cor) => desenharIcone(ctx, id, x, y, t, cor),
     // estilo: 'capsula' (padrão) | 'cartao' (seleção = anel branco, para miniaturas) | 'acento' (ação principal)
     // sensivel: não aciona pela mira por permanência (apaga dados, mexe no PC/Windows ou registra uma resposta)
-    botao(x, y, w, h, rotulo, acao, { ativo = false, tam = 30, cor, icone, estilo = 'capsula', raio, sensivel = false } = {}) {
+    botao(x, y, w, h, rotulo, acao, { ativo = false, tam = 30, cor, icone, estilo = 'capsula', raio, sensivel = false, id } = {}) {
       const sob = dentro(ui.hover, x, y, w, h), apertado = dentro(ui.press, x, y, w, h);
       const r = raio ?? (estilo === 'cartao' ? 26 : Math.min(h / 2, 30));
       const k = apertado ? 0.035 : 0, bx = x + w * k, by = y + h * k, bw = w * (1 - 2 * k), bh = h * (1 - 2 * k);
@@ -101,7 +101,7 @@ export function criarUI(ctx, W, H) {
         if (icone) ui.icone(icone, x0 + ti / 2, y + h / 2, ti, corT);
         ui.texto(rotulo, x0 + ti + gap + tw / 2, y + h / 2 + 1, { tam, cor: corT, peso: 600, alinhar: 'center', base: 'middle', max: w - 24 - ti - gap });
       } else if (icone) ui.icone(icone, x + w / 2, y + h / 2, tam * 1.2, corT);
-      ui.botoes.push({ x, y, w, h, acao, rotulo, sensivel });
+      ui.botoes.push({ x, y, w, h, acao, rotulo, sensivel, id }); // id: o que o botão aciona, quando muda com a página
     },
     tocar(x, y) {
       const b = ui.botoes.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
@@ -119,6 +119,58 @@ export function criarUI(ctx, W, H) {
 }
 
 const doisDig = (n) => String(n).padStart(2, '0');
+// lista do app PC (Tela inteira + janelas do Windows): no headset (~12 px por grau no VR Box) 4 cartões maiores por
+// página, com miniatura grande e o nome embaixo em até 2 linhas; fora dele 6
+const porPaginaPC = (os) => (os.info.headset ? 4 : 6);
+const paginasPC = (os) => Math.max(1, Math.ceil((1 + (os.info.pc.janelas?.length ?? 0)) / porPaginaPC(os)));
+// e.pagina + d (+1 próxima, −1 anterior) dentro de [0, total − 1]; false = já estava na ponta (bipe de nada no controle)
+function virarPagina(e, d, total) {
+  const atual = Math.min(e.pagina, total - 1), p = Math.max(0, Math.min(total - 1, atual + d));
+  e.pagina = p;
+  return p !== atual;
+}
+// ‹ 2/3 › no alto, à direita do título (Notas, Diagnóstico), só com mais de uma página: alvos de 76×62 px (~6° no headset)
+// e o número em 30 px. A seta da ponta fica apagada, sem sumir (o lugar dos botões não muda)
+function paginador(ui, e, total, x) {
+  if (total < 2) return;
+  ui.botao(x, 12, 76, 62, '‹', () => virarPagina(e, -1, total), { tam: 36, cor: e.pagina > 0 ? COR.texto : COR.fraco });
+  ui.texto(`${e.pagina + 1}/${total}`, x + 112, 56, { tam: 30, peso: 600, alinhar: 'center' });
+  ui.botao(x + 148, 12, 76, 62, '›', () => virarPagina(e, 1, total), { tam: 36, cor: e.pagina < total - 1 ? COR.texto : COR.fraco });
+}
+const LINHAS_NOTA = 11; // linhas por página nas Notas (o resto da nota vai para as páginas seguintes)
+// grafemas: emoji (com tom de pele, família, bandeira) e letra com acento combinado ficam inteiros ao partir uma palavra
+const segmentador = globalThis.Intl?.Segmenter && new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const grafemas = (s) => (segmentador ? Array.from(segmentador.segment(s), (g) => g.segment) : Array.from(s));
+// Linhas que cabem em `largura` (medir: texto → px na fonte do desenho). Quebra nas quebras de linha e nos espaços (o
+// espaço da quebra some, como em qualquer editor); palavra maior que a linha (URL, código) é partida onde passa da largura.
+// Nenhum outro caractere se perde e o texto guardado não muda.
+// texto maior que a largura: "…" no meio, guardando o começo e o fim (onde janelas parecidas diferem: "Documento 1",
+// "Documento 2"), por grafema (sem partir emoji nem acento) e pela largura medida. O maxWidth do canvas espremia a letra
+export function reticenciasMeio(medir, texto, largura) {
+  if (medir(texto) <= largura) return texto;
+  const g = grafemas(texto);
+  const corte = (k) => `${g.slice(0, Math.ceil(k / 2)).join('').trimEnd()}…${g.slice(g.length - Math.floor(k / 2)).join('').trimStart()}`;
+  let lo = 0, hi = g.length - 1; // quantos grafemas cabem junto com o "…"
+  while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (medir(corte(m)) <= largura) lo = m; else hi = m - 1; }
+  return corte(lo);
+}
+export function quebrarLinhas(medir, texto, largura) {
+  const linhas = [];
+  for (const par of texto.split('\n')) {
+    let l = null; // null = linha ainda vazia (um espaço no começo da linha é do texto e fica)
+    for (const p of par.split(' ')) {
+      const t = l === null ? p : `${l} ${p}`;
+      if (medir(t) <= largura) { l = t; continue; }
+      if (l !== null) linhas.push(l); // não coube: a palavra começa a linha seguinte
+      l = p;
+      if (medir(p) <= largura) continue;
+      l = '';
+      for (const g of grafemas(p)) if (l && medir(l + g) > largura) { linhas.push(l); l = g; } else l += g;
+    }
+    linhas.push(l ?? '');
+  }
+  return linhas;
+}
 
 // os: { acao(nome, arg), info, sujo() } — o sistema (os.js) entrega isto aos apps
 export const APPS = {
@@ -160,22 +212,22 @@ export const APPS = {
 
   notas: {
     nome: 'Notas', icone: 'notas', tam: [640, 640],
-    iniciar: () => ({ texto: guardado('glass.notas', 'Toque em Editar para escrever.\nAs notas ficam salvas neste celular.') }),
+    iniciar: () => ({ texto: guardado('glass.notas', 'Toque em Editar para escrever.\nAs notas ficam salvas neste celular.'), pagina: 0 }),
+    rolar: (e, passo) => virarPagina(e, -passo, e.paginas ?? 1), // direcional vertical: ↓ página seguinte, ↑ anterior
     desenhar(ui, e, os) {
       ui.limpar();
       ui.texto('Notas', 36, 66, { tam: 38, peso: 600 });
-      const linhas = [];
       ui.ctx.font = `400 28px ${FONTE}`;
-      for (const par of e.texto.split('\n')) { // quebra de linha simples por largura
-        let l = '';
-        for (const p of par.split(' ')) {
-          if (ui.ctx.measureText(`${l} ${p}`).width > ui.W - 72 && l) { linhas.push(l); l = p; } else l = l ? `${l} ${p}` : p;
-        }
-        linhas.push(l);
-      }
-      linhas.slice(0, 11).forEach((l, i) => ui.texto(l, 36, 122 + i * 38, { tam: 28, peso: 400 }));
+      // quebra guardada até o texto mudar: virar a página ou mover a mira entre os botões não mede a nota de novo
+      if (e.quebra?.texto !== e.texto) e.quebra = { texto: e.texto, linhas: quebrarLinhas((t) => ui.ctx.measureText(t).width, e.texto, ui.W - 72) };
+      const linhas = e.quebra.linhas;
+      // paginas: o direcional (rolar) e a dica do R1 usam. Depois de editar, a página que sobrou fica na última que existe
+      const total = e.paginas = Math.max(1, Math.ceil(linhas.length / LINHAS_NOTA));
+      e.pagina = Math.min(e.pagina, total - 1);
+      linhas.slice(e.pagina * LINHAS_NOTA, (e.pagina + 1) * LINHAS_NOTA).forEach((l, i) => ui.texto(l, 36, 122 + i * 38, { tam: 28, peso: 400 }));
+      paginador(ui, e, total, 380); // nota curta não tem estes controles
       ui.botao(36, 548, 274, 64, 'Editar', () => os.acao('editarNota', { texto: e.texto, salvar: (t) => { e.texto = t; guardar('glass.notas', t); os.sujo(); } }), { icone: 'editar', tam: 28 });
-      ui.botao(330, 548, 274, 64, 'Limpar', () => { e.texto = ''; guardar('glass.notas', ''); }, { tam: 28, sensivel: true });
+      ui.botao(330, 548, 274, 64, 'Limpar', () => { e.texto = ''; e.pagina = 0; guardar('glass.notas', ''); }, { tam: 28, sensivel: true });
     },
   },
 
@@ -204,9 +256,13 @@ export const APPS = {
     iniciar: () => ({ pagina: 0 }),
     abrir: (e, os) => os.acao('listarPC'),
     chave: (e, os) => JSON.stringify([os.info.pc, os.info.headset]),
+    // direcional vertical (controle do VR Box) com a mira na lista: ↓ próxima página, ↑ anterior (como a rodinha).
+    // false = já está na ponta (ou cabe numa página, ou sem PC pareado: lá não há lista)
+    rolar: (e, passo, os) => os.info.pc.pareado && virarPagina(e, -passo, paginasPC(os)),
     desenhar(ui, e, os) {
       ui.limpar();
       const pc = os.info.pc;
+      e.paginas = 1; // sem lista (não pareado): a dica do R1 não fala de páginas
       if (!pc.pareado) {
         ui.texto('Seu PC', 32, 70, { tam: 38, peso: 600 });
         ui.texto('Opcional: traga apps do Windows para cá.', 32, 124, { tam: 28 });
@@ -222,12 +278,11 @@ export const APPS = {
       if (os.info.headset) ui.botao(596, 14, 150, 60, 'Arrastar', () => os.acao('arrastarPC'), { ativo: pc.arrastar, icone: 'mouse', tam: 26, sensivel: true });
       else ui.botao(596, 14, 150, 60, 'Mouse', () => os.acao('mouse'), { ativo: pc.mouse, icone: 'mouse', tam: 26, sensivel: true });
       const itens = [{ id: 'tela', nome: 'Tela inteira' }, ...(pc.janelas ?? [])];
-      // no headset (~12 px por grau no VR Box): 4 cartões maiores, miniatura grande e o nome embaixo em até 2 linhas
-      const grande = os.info.headset, porPagina = grande ? 4 : 6, total = Math.max(1, Math.ceil(itens.length / porPagina));
+      const grande = os.info.headset, porPagina = porPaginaPC(os), total = e.paginas = paginasPC(os); // paginas: a dica do R1 (os.js)
       e.pagina = Math.min(e.pagina, total - 1);
       itens.slice(e.pagina * porPagina, (e.pagina + 1) * porPagina).forEach((j, i) => {
         const x = 28 + (i % 2) * 362, y = 92 + Math.floor(i / 2) * (grande ? 238 : 160), w = 348, h = grande ? 226 : 148;
-        ui.botao(x, y, w, h, '', () => os.acao('abrirFonte', { id: j.id, nome: j.nome }), { estilo: 'cartao', sensivel: true }); // começa a captura no Windows
+        ui.botao(x, y, w, h, '', () => os.acao('abrirFonte', { id: j.id, nome: j.nome }), { estilo: 'cartao', sensivel: true, id: j.id }); // começa a captura no Windows
         const img = j.mini && imagem(j.mini, os.sujo);
         if (grande) {
           if (img) ui.imagem(img, x + 14, y + 12, w - 28, 120, 14);
@@ -245,9 +300,9 @@ export const APPS = {
       });
       if (pc.janelas === null) ui.texto('Lista de janelas: só com o Glass para Windows.', 32, 604, { tam: 24, cor: COR.fraco });
       if (total > 1) {
-        ui.botao(28, 572, 160, 56, '‹', () => { e.pagina = Math.max(0, e.pagina - 1); }, { tam: 36 });
-        ui.texto(`${e.pagina + 1}/${total}`, 384, 610, { tam: 26, alinhar: 'center', cor: COR.fraco });
-        ui.botao(580, 572, 160, 56, '›', () => { e.pagina = Math.min(total - 1, e.pagina + 1); }, { tam: 36 });
+        ui.botao(28, 572, 160, 56, '‹', () => virarPagina(e, -1, total), { tam: 36, cor: e.pagina > 0 ? COR.texto : COR.fraco }); // mesmo estilo do paginador
+        ui.texto(`${e.pagina + 1}/${total}${grande ? ' · direcional ↑↓' : ''}`, 384, 612, { tam: 30, peso: 600, alinhar: 'center' });
+        ui.botao(580, 572, 160, 56, '›', () => virarPagina(e, 1, total), { tam: 36, cor: e.pagina < total - 1 ? COR.texto : COR.fraco });
       }
     },
   },
@@ -255,12 +310,17 @@ export const APPS = {
   // início: ações grandes e um estado em palavras; os números técnicos só em "Detalhes"
   sistema: {
     nome: 'Sistema', icone: 'sistema', tam: [768, 620],
-    iniciar: () => ({ detalhes: false }),
-    chave: (e, os) => { const p = os.info.mira; return JSON.stringify([os.info.dof, os.info.headset, os.info.ipd, p.ligada, p.pausada, p.ms, p.confirmacao, p.estado === 'sem-sensor', os.info.sala?.estado, e.detalhes && [Math.round(os.info.fps), Math.round(os.info.trk), os.info.fovH, Math.round((os.info.sala?.dist ?? 0) * 10)]]); },
+    iniciar: () => ({ detalhes: false, janelas: false, pagina: 0 }),
+    rolar: (e, passo) => !!e.janelas && virarPagina(e, -passo, e.paginas ?? 1), // direcional vertical: página da lista
+    voltar: (e, fazer) => { const sub = !!e.janelas; if (fazer) e.janelas = false; return sub; }, // R2 sai da lista
+    chave: (e, os) => { const p = os.info.mira; return JSON.stringify([os.info.dof, os.info.headset, os.info.ipd, p.ligada, p.pausada, p.ms, p.confirmacao, p.estado === 'sem-sensor', os.info.sala?.estado, e.detalhes && [Math.round(os.info.fps), Math.round(os.info.trk), os.info.fovH, Math.round((os.info.sala?.dist ?? 0) * 10)], e.janelas && [e.pagina, os.janelas(e)]]); },
     desenhar(ui, e, os) {
       ui.limpar();
+      e.paginas = 1; // fora da lista não há páginas (a dica do R1 e o direcional não falam delas)
+      if (e.janelas) return listaJanelas(ui, e, os);
       const i = os.info, G = (r) => Math.round((r * 180) / Math.PI);
       ui.texto('Sistema', 32, 66, { tam: 38, peso: 600 });
+      ui.botao(556, 22, 180, 64, 'Janelas', () => { e.janelas = true; e.pagina = 0; }, { icone: 'apps', tam: 26 });
       // com a referência do cômodo ligada, a linha diz se as telas estão presas ao cômodo (vendo a folha) ou só no giro
       const sala = i.sala?.estado === 'desligada' ? null : i.sala?.estado, SALA = { presa: 'Presas ao cômodo · vendo a folha de referência', perdida: 'Folha fora de vista · só o giro (3DoF), posição parada', procurando: 'Procurando a folha de referência (olhe para ela)' };
       ui.ctx.fillStyle = sala ? (sala === 'presa' ? COR.verde : COR.ambar) : i.dof === '3DoF' ? COR.verde : COR.ambar;
@@ -293,14 +353,41 @@ export const APPS = {
 
 function tempo(e) { return e.crono + (e.desde ? Date.now() - e.desde : 0); }
 
+// Sistema → Janelas: as outras janelas abertas (também as do PC encobertas), 5 por página. R1 numa traz ela por cima
+// (os.trazer: a mesma janela, sem abrir outra) e o Sistema volta ao painel: a lista não fica aberta atrás da janela
+// trazida, gastando o próximo R2 sem nada à vista. Nada destrutivo aqui (fechar continua no × de cada janela)
+const JANELAS_POR_PAGINA = 5;
+function listaJanelas(ui, e, os) {
+  ui.texto('Janelas', 32, 66, { tam: 38, peso: 600 });
+  ui.botao(556, 22, 180, 64, 'Voltar', () => { e.janelas = false; }, { tam: 26 });
+  const js = os.janelas(e), total = e.paginas = Math.max(1, Math.ceil(js.length / JANELAS_POR_PAGINA));
+  e.pagina = Math.min(e.pagina, total - 1);
+  paginador(ui, e, total, 300);
+  if (!js.length) return ui.texto('Nenhuma outra janela aberta. Os apps ficam no dock: olhe para baixo.', 32, 160, { tam: 26, cor: COR.fraco, max: 704 });
+  js.slice(e.pagina * JANELAS_POR_PAGINA, (e.pagina + 1) * JANELAS_POR_PAGINA).forEach((x, k) => {
+    const y = 104 + k * 92;
+    ui.botao(32, y, 704, 80, '', () => { e.janelas = false; os.trazer(x.id); }, { estilo: 'cartao', id: x.id });
+    ui.botoes.at(-1).rotulo = x.nome; // o nome inteiro no alvo (testes, leitura); desenhado abaixo, cortado se preciso
+    ui.icone(x.icone, 78, y + 40, 40, COR.texto);
+    // duas linhas: o título com a largura toda do cartão, o estado embaixo
+    for (const [t, tam, peso, cor, yl] of [[x.nome, 30, 600, COR.texto, y + 37], [x.estado, 22, 500, COR.fraco, y + 67]]) {
+      ui.ctx.font = `${peso} ${tam}px ${FONTE}`;
+      ui.texto(reticenciasMeio((s) => ui.ctx.measureText(s).width, t, 584), 120, yl, { tam, peso, cor });
+    }
+  });
+  ui.texto(`R1 traz para a frente, por cima das outras · R2 volta${total > 1 ? ' · ↑↓ outra página' : ''}`, 32, 600, { tam: 22, cor: COR.fraco, max: 704 });
+}
+
 // Autodiagnóstico (src/diagnostico.js): roda no próprio celular, sem PC; o estado vem em os.info.diag
 APPS.diagnostico = {
   nome: 'Diagnóstico', icone: 'diagnostico', tam: [768, 720],
-  iniciar: () => ({}),
+  iniciar: () => ({ pagina: 0 }),
+  rolar: (e, passo) => virarPagina(e, -passo, e.paginas ?? 1), // direcional vertical: página do relatório
   chave: (e, os) => { const d = os.info.diag; return d ? `${d.rodando}|${d.etapa}|${Math.round(d.progresso * 50)}|${d.padrao}|${d.regua}|${d.ultimo?.quando}|${d.ultimo?.regua}|${JSON.stringify(os.info.perfil)}` : ''; },
   desenhar(ui, e, os) {
     ui.limpar();
     const d = os.info.diag;
+    e.paginas = 1; // rodando ou sem relatório: sem páginas (a dica do R1 e o direcional não falam delas)
     if (!d) return;
     ui.texto('Diagnóstico', 28, 60, { tam: 38, peso: 600 });
     ui.texto('Sem PC. Nenhuma imagem é gravada; temperatura não é medida.', 28, 96, { tam: 22, cor: COR.fraco, max: 712 });
@@ -327,14 +414,95 @@ APPS.diagnostico = {
     }
     const r = d.ultimo;
     if (!r) { ui.texto('Ainda sem relatório.', 28, 320, { tam: 26, cor: COR.fraco }); return; }
-    let y = direto ? 372 : 312;
-    const linha = (t, o = {}) => { if (y < 700) ui.texto(t, 28, y, { tam: 22, max: 712, ...o }); y += 30; };
-    // valores longos (mãos) quebram nos " · " para caber
-    const item = (i) => `${i.nome}: ${i.valor}`.split(' · ').reduce((ls, p) => { const u = ls.at(-1); if (u != null && `${u} · ${p}`.length <= 62) ls[ls.length - 1] = `${u} · ${p}`; else ls.push(p); return ls; }, [])
-      .forEach((l, k) => linha(k ? `    ${l}` : l));
-    linha(`Último: ${new Date(r.quando).toLocaleString('pt-BR')}${r.cancelado ? ' · CANCELADO' : ''}`, { cor: COR.fraco });
-    if (r.medido.length) { linha('MEDIDO neste aparelho', { peso: 700, cor: COR.verde }); r.medido.forEach(item); }
-    if (r.simulado.length) { linha('SIMULADO (não vale como medição)', { peso: 700, cor: COR.ambar }); r.simulado.forEach(item); }
-    linha(`Régua 64 mm: ${r.regua}`, { cor: COR.fraco });
+    // O relatório real tem ~18 linhas e só ~12 cabem: em páginas (direcional ou ‹ ›, como as Notas), letra de 26 px para o
+    // VR Box. Antes o que passava de y 700 sumia (tempo de quadro, engasgos, GPU e régua: o fim). Relatório novo: 1ª página
+    ui.ctx.font = `500 26px ${FONTE}`;
+    if (e.rel !== r) Object.assign(e, { rel: r, pagina: 0, linhas: linhasRelatorio(r, (t) => ui.ctx.measureText(t).width) });
+    const y0 = direto ? 372 : 312, PASSO = 34, porPagina = Math.ceil((700 - y0) / PASSO);
+    const total = e.paginas = Math.max(1, Math.ceil(e.linhas.length / porPagina));
+    e.pagina = Math.min(e.pagina, total - 1);
+    e.linhas.slice(e.pagina * porPagina, (e.pagina + 1) * porPagina).forEach((l, i) => ui.texto(l.t, l.x, y0 + i * PASSO, { tam: 26, max: 740 - l.x, ...l.o }));
+    paginador(ui, e, total, 516);
   },
 };
+
+// Tiro ao alvo: mire (cabeça, mão ou dedo) e atire com R1, pinça ou toque. Os alvos são sensíveis: olhar parado não
+// atira. Partida de 30 s; o alvo k nasce em 0,3 + 0,7k s e, com o tempo, fica menor, mais rápido e dura menos.
+const TIRO = { DURACAO: 30000, INTERVALO: 700, TOPO: 110 };
+const TOTAL_TIRO = Math.ceil((TIRO.DURACAO - 300) / TIRO.INTERVALO);
+const lerp = (a, b, p) => a + (b - a) * p;
+const sorte = (s, k, n) => { const x = Math.sin(s + k * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+const quicar = (v, lo, hi) => { const L = hi - lo, m = (((v - lo) % (2 * L)) + 2 * L) % (2 * L); return lo + (m <= L ? m : 2 * L - m); };
+// o alvo k no instante t (ms da partida), sempre inteiro dentro da área de jogo; null antes de nascer ou depois de ir embora
+export function alvoTiro(semente, k, t, W = 768, H = 640) {
+  const t0 = 300 + k * TIRO.INTERVALO, p = t0 / TIRO.DURACAO, vida = lerp(2300, 1300, p), dt = t - t0;
+  if (k >= TOTAL_TIRO || dt < 0 || dt > vida) return null;
+  const r = lerp(60, 34, p), v = lerp(50, 150, p) / 1000, a = sorte(semente, k, 0) * 2 * Math.PI;
+  const x = quicar(r + sorte(semente, k, 1) * (W - 2 * r) + Math.cos(a) * v * dt, r, W - r);
+  const y = quicar(TIRO.TOPO + r + sorte(semente, k, 2) * (H - TIRO.TOPO - 2 * r) + Math.sin(a) * v * dt, TIRO.TOPO + r, H - r);
+  return { x, y, r, resta: vida - dt };
+}
+// ms da partida em andamento, ou null; no fim fecha a partida e guarda o recorde
+function tempoTiro(e) {
+  if (!e.inicio) return null;
+  const t = performance.now() - e.inicio;
+  if (t < TIRO.DURACAO) return t;
+  const n = e.acertos.length, novo = n > e.recorde;
+  if (novo) guardar('glass.tiro.recorde', (e.recorde = n));
+  Object.assign(e, { inicio: 0, fim: { acertos: n, novo } });
+  return null;
+}
+APPS.tiro = {
+  nome: 'Tiro', icone: 'alvo', tam: [768, 640],
+  iniciar: () => ({ inicio: 0, acertos: [], estouros: [], fim: null, semente: 0, recorde: guardado('glass.tiro.recorde', 0) }),
+  // jogando, redesenha a ~30 Hz (os alvos andam); parado, só quando muda o placar
+  chave: (e) => { const t = tempoTiro(e); return t == null ? `fim|${e.fim?.acertos}` : `${Math.floor(t / 33)}|${e.acertos.length}`; },
+  desenhar(ui, e) {
+    ui.limpar();
+    const t = tempoTiro(e), c = ui.ctx, agora = performance.now(), meio = ui.W / 2;
+    ui.texto('Tiro ao alvo', 28, 58, { tam: 38, peso: 600 });
+    if (t == null) {
+      const f = e.fim;
+      if (f) ui.texto(`${f.acertos} acerto${f.acertos === 1 ? '' : 's'}`, meio, 230, { tam: 84, peso: 300, alinhar: 'center' });
+      else ui.texto('Mire no alvo e aperte R1 (ou toque nele)', meio, 220, { tam: 32, alinhar: 'center', max: 712 });
+      ui.texto(f?.novo ? 'Novo recorde!' : `Recorde: ${e.recorde}`, meio, 292, { tam: 32, peso: 600, alinhar: 'center', cor: f?.novo ? COR.verde : COR.texto });
+      ui.texto('30 segundos · olhar parado não atira', meio, 340, { tam: 26, alinhar: 'center', cor: COR.fraco });
+      ui.botao(224, 420, 320, 92, f ? 'Jogar de novo' : 'Começar', () => Object.assign(e, { inicio: performance.now(), acertos: [], estouros: [], fim: null, semente: Math.random() * 1000 }), { icone: 'play', estilo: 'acento', tam: 32 });
+      return;
+    }
+    const s = Math.ceil((TIRO.DURACAO - t) / 1000);
+    ui.texto(`Acertos ${e.acertos.length}`, 470, 58, { tam: 30, peso: 600 });
+    ui.texto(`${s} s`, 740, 58, { tam: 30, peso: 600, alinhar: 'right', cor: s <= 5 ? COR.vermelho : COR.texto });
+    const k1 = Math.floor((t - 300) / TIRO.INTERVALO);
+    for (let k = Math.max(0, k1 - 4); k <= k1; k++) { // vida máxima 2,3 s: no máximo 4 alvos para trás
+      const a = !e.acertos.includes(k) && alvoTiro(e.semente, k, t, ui.W, ui.H);
+      if (!a) continue;
+      ui.botao(a.x - a.r, a.y - a.r, 2 * a.r, 2 * a.r, '', () => {
+        if (!e.acertos.includes(k)) { e.acertos.push(k); e.estouros.push({ x: a.x, y: a.y, t: performance.now() }); }
+      }, { raio: a.r, sensivel: true, id: `alvo${k}` }); // id: outro alvo no mesmo lugar não herda o clique
+      c.save(); c.globalAlpha = Math.min(1, a.resta / 400); // some aos poucos antes de ir embora
+      for (const [f, cor] of [[1, '#e5484d'], [0.72, '#fff'], [0.44, '#e5484d'], [0.16, '#fff']]) { c.beginPath(); c.arc(a.x, a.y, a.r * f, 0, 2 * Math.PI); c.fillStyle = cor; c.fill(); }
+      if (ui.hover && Math.hypot(ui.hover[0] - a.x, ui.hover[1] - a.y) <= a.r) { c.lineWidth = 5; c.strokeStyle = '#fff'; c.beginPath(); c.arc(a.x, a.y, a.r + 7, 0, 2 * Math.PI); c.stroke(); }
+      c.restore();
+    }
+    e.estouros = e.estouros.filter((b) => agora - b.t < 350);
+    for (const b of e.estouros) { // acerto: anel verde que abre e some
+      const p = (agora - b.t) / 350;
+      c.save(); c.globalAlpha = 1 - p; c.lineWidth = 6; c.strokeStyle = COR.verde; c.beginPath(); c.arc(b.x, b.y, 24 + 56 * p, 0, 2 * Math.PI); c.stroke(); c.restore();
+    }
+  },
+};
+// Linhas do relatório ({ t, x, o: estilo }) na largura da janela: cada item quebra primeiro nos " · " (um número por
+// linha, como antes) e, se ainda não couber (nome de GPU comprido), por palavra; a continuação vem recuada
+function linhasRelatorio(r, medir, largura = 712) {
+  const ls = [], add = (t, o = {}, x = 28) => ls.push({ t, x, o });
+  const item = (i) => `${i.nome}: ${i.valor}`.split(' · ')
+    .reduce((g, p) => { const u = g.at(-1); if (u != null && medir(`${u} · ${p}`) <= largura - 24) g[g.length - 1] = `${u} · ${p}`; else g.push(p); return g; }, [])
+    .flatMap((g) => quebrarLinhas(medir, g, largura - 24))
+    .forEach((l, k) => add(l, {}, k ? 52 : 28));
+  add(`Último: ${new Date(r.quando).toLocaleString('pt-BR')}${r.cancelado ? ' · CANCELADO' : ''}`, { cor: COR.fraco });
+  if (r.medido.length) { add('MEDIDO neste aparelho', { peso: 700, cor: COR.verde }); r.medido.forEach(item); }
+  if (r.simulado.length) { add('SIMULADO (não vale como medição)', { peso: 700, cor: COR.ambar }); r.simulado.forEach(item); }
+  add(`Régua 64 mm: ${r.regua}`, { cor: COR.fraco });
+  return ls;
+}

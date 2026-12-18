@@ -152,6 +152,11 @@ test('controle do VR Box (só clica, não segura) no headset: toque no canto mud
   const largura = () => page.evaluate(() => glass.os.janelas[0].alvo.w), w0 = await largura();
   const toque = () => page.evaluate(() => ['aperta', 'solta'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
   const pegarCanto = async () => { // mira na alça do canto de baixo à direita (um pouco para fora do conteúdo) e toca
+    // A malha ainda cresce após abrir ou fixar o tamanho. Meça o canto só no fim da animação.
+    await page.waitForFunction(() => {
+      const j = glass.os.janelas[0];
+      return Math.abs(j.v.w - j.alvo.w) < 0.001 && Math.abs(j.grupo.scale.x - j.s) < 0.001;
+    });
     const [y, x] = await page.evaluate(() => window.rumo(glass.os.janelas[0].p.cantoDHit));
     await page.evaluate(([y, x]) => window.olhar(y - 1, x - 1), [y, x]);
     await expect.poll(() => page.evaluate(() => glass.os.olharSobre?.parte)).toBe('cantoD');

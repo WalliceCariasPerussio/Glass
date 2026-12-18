@@ -18,7 +18,7 @@ export default defineConfig({
   use: { baseURL: 'https://localhost:8444', ignoreHTTPSErrors: true, screenshot: 'only-on-failure' },
   webServer: {
     command: 'npx vite build && npx vite preview --port 8444', url: 'https://localhost:8444', ignoreHTTPSErrors: true, reuseExistingServer: false, timeout: 120_000,
-    env: { ...process.env, GLASS_MOUSE_FALSO: '1' }, // controle do PC nos testes nunca mexe no mouse real
+    env: { ...process.env, GLASS_MOUSE_FALSO: '1', GLASS_TESTE_HTTP1: '1' }, // controle do PC nos testes nunca mexe no mouse real
   },
   // Testes de um projeto só saem pela etiqueta (@desktop, @chromium), sem abrir página e fechar um contexto à toa
   projects: [

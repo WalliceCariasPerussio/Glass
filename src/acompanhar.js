@@ -11,7 +11,7 @@ export const SEGUIR = {
   TAU: 0.2,         // s: suavização por tempo (igual a 30 ou 120 quadros/s)
   MARGEM: G(2),     // folga até a borda do que os dois olhos veem
   CENTRO: G(3),     // por padrão a janela fica fora do centro (onde está a mira)
-  BAIXO: 0.048,     // m abaixo da janela: barra, fechar, cinema e acompanhar ficam à vista também
+  BAIXO: 0.066,     // m abaixo da janela (OS.BARRA_Y + OS.ALVO / 2 em os.js): barra, fechar, cinema e acompanhar ficam à vista
   ESCALA_MIN: 0.2,
 };
 
@@ -46,14 +46,14 @@ export function regiaoVisivel({ olhos, fovH, fovV, dist = 1 }) {
   return reg;
 }
 
-// meias-larguras angulares da janela com escala visual s: lados, em cima, embaixo (com a barra)
+// meias-larguras angulares da janela com escala visual s: lados (a janela é curva: arco), em cima, embaixo (com a barra)
 export const extensao = ({ w, h, dist }, s = 1) => ({
-  ex: Math.atan((s * w) / 2 / dist), top: Math.atan((s * h) / 2 / dist), bot: Math.atan((s * (h / 2 + SEGUIR.BAIXO)) / dist),
+  ex: (s * w) / 2 / dist, top: Math.atan((s * h) / 2 / dist), bot: Math.atan((s * (h / 2 + SEGUIR.BAIXO)) / dist),
 });
 // maior escala (≤ 1) que cabe na faixa [x0, x1] × [y0, y1] com a margem
 export function escalaQueCabe({ w, h, dist }, x0, x1, y0, y1) {
   const M = SEGUIR.MARGEM, lw = Math.max(0, x1 - x0 - 2 * M), lh = Math.max(0, y1 - y0 - 2 * M);
-  return clamp(Math.min(1, (2 * dist * Math.tan(lw / 2)) / w, (2 * dist * Math.tan(lh / 2)) / (h + SEGUIR.BAIXO)), SEGUIR.ESCALA_MIN, 1);
+  return clamp(Math.min(1, (dist * lw) / w, (2 * dist * Math.tan(lh / 2)) / (h + SEGUIR.BAIXO)), SEGUIR.ESCALA_MIN, 1);
 }
 
 // janela inteira (com a barra) dentro da região, com margem. Não cabe: fica no meio.

@@ -102,6 +102,8 @@ test.describe('app Glass OS (motor do Expo, simulado)', () => {
     const meu = await estado(page);
     expect(meu[0].yaw).toBeGreaterThan(inicio[0].yaw + 2);
     expect(meu[0].w).toBeGreaterThan(inicio[0].w * 1.1);
+    // Não interromper a inicialização do WASM das mãos com a recarga do layout.
+    await expect(page.locator('#start-status')).toHaveText('Pronto.', { timeout: 60_000 });
     await page.evaluate(() => { glass.os.alternarCinema(glass.os.janelas[1]); glass.os.salvarAgora(); }); // salva no meio do cinema
     await page.reload();
     await semCamera(page);
@@ -161,7 +163,7 @@ test.describe('app Glass OS (motor do Expo, simulado)', () => {
     expect(await page.evaluate(() => glass.os.dock.visible)).toBe(false);
     await page.evaluate(() => glass.scene3d.setHead({ x: Math.sin(-Math.PI / 12), y: 0, z: 0, w: Math.cos(-Math.PI / 12) })); // 30° para baixo
     await expect.poll(() => page.evaluate(() => glass.os.dock.visible)).toBe(true);
-    // e fica abaixo da barra (mover, fechar…) de toda janela fixa: nunca na frente do que se pega para arrastar
+    // As duas janelas iniciais ficam sobre o dock. A bandeja não deve cobrir as barras.
     await expect.poll(() => page.evaluate(() => {
       const d = glass.os.dock, topo = d.rotation.x + Math.atan((0.034 * d.scale.x) / 0.85);
       return Math.min(...glass.os.janelas.map((j) => j.v.pitch - Math.atan((j.v.w * j.aspecto / 2 + 0.05) / j.v.dist))) - topo;
@@ -426,8 +428,13 @@ test.describe('app Glass OS (motor do Expo, simulado)', () => {
     // lupa (direcional para os lados): 2× centrada onde se olha; o ponto do Windows sob a mira segue o zoom; R2 sai
     await page.evaluate(() => ['zoom+1', 'zoom+1'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
     expect(await page.evaluate(() => glass.os.janelas.find((j) => j.fonte === 'window:42:0').lupa?.z)).toBe(2);
+    // A abertura ajusta a largura ao visor. Espere o fim do ajuste antes de medir o arco.
+    await page.waitForFunction(() => {
+      const j = glass.os.janelas.find((x) => x.fonte === 'window:42:0');
+      return Math.abs(j.v.w - j.alvo.w) < 0.001 && Math.abs(j.grupo.scale.x - j.s) < 0.001;
+    });
     await page.evaluate(() => { // 15% à direita do meio da janela: dentro do miolo, onde a lupa não anda
-      const j = glass.os.janelas.find((x) => x.fonte === 'window:42:0'), a = -Math.atan((0.15 * j.v.w) / j.v.dist) / 2;
+      const j = glass.os.janelas.find((x) => x.fonte === 'window:42:0'), a = -0.15 * j.v.w * j.s / j.v.dist / 2;
       glass.scene3d.setHead({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) });
     });
     await expect.poll(() => page.evaluate(() => window.eventosPC.findLast((e) => e.t === 'm').x), { timeout: 5_000 }).toBeCloseTo(0.575, 1); // 0,5 + 0,15/2
@@ -446,8 +453,20 @@ test.describe('app Glass OS (motor do Expo, simulado)', () => {
     await expect.poll(() => page.evaluate(() => glass.os.olharSobre?.j?.fonte)).toBe('window:42:0'); // a mira pousa de novo no Windows
     await page.evaluate(() => ['aperta', 'solta'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
     await expect.poll(botoesPC).toBe('d'); // segurando
+    // A lupa cobre o lembrete por um instante. O mouse continua segurado até o próximo R1.
+    await page.evaluate(() => {
+      const aviso = glass.os.raiz.getObjectByName('aviso');
+      const ctx = aviso.material.map.image.getContext('2d');
+      const escrever = ctx.fillText.bind(ctx);
+      window.avisosDesenhados = [];
+      ctx.fillText = (s, ...args) => { window.avisosDesenhados.push(s); escrever(s, ...args); };
+      glassNativo.evento({ tipo: 'controle', botao: 'zoom+1' });
+    });
+    await expect.poll(() => page.evaluate(() => window.avisosDesenhados.join(' '))).toMatch(/Lupa.*Arrastando no Windows/);
+    expect(await botoesPC()).toBe('d');
     await page.evaluate(() => ['aperta', 'solta'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
     await expect.poll(botoesPC).toBe('du');
+    await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'voltar' }));
     // app PC no headset: cartões grandes (miniatura e nome legíveis no VR Box), 4 por página
     await page.evaluate(() => glass.os.abrir('pc'));
     await expect.poll(() => page.evaluate(() => glass.os.janelas.find((j) => j.appId === 'pc')?.ui.botoes.filter((b) => b.h === 226).length)).toBe(2); // Tela inteira + Orca
@@ -561,8 +580,466 @@ test.describe('app Glass OS (motor do Expo, simulado)', () => {
   });
 });
 
+// Centro do item do dock ou de uma peça da primeira janela (nome da malha).
+async function mirarAlvo(page, item) {
+  await page.evaluate((id) => {
+    const dock = glass.os.dock;
+    const alvo = dock.children.find((x) => x.userData.item === id) ?? glass.os.janelas[0].p[id];
+    const v = alvo.getWorldPosition(dock.position.clone());
+    const yaw = Math.atan2(-v.x, -v.z), pitch = Math.asin(v.y / v.length());
+    const sy = Math.sin(yaw / 2), cy = Math.cos(yaw / 2), sx = Math.sin(pitch / 2), cx = Math.cos(pitch / 2);
+    glass.scene3d.setHead({ x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx });
+  }, item);
+  await expect.poll(() => page.evaluate(() => glass.os.olharSobre?.item ?? glass.os.olharSobre?.parte)).toBe(item.replace(/Hit$/, ''));
+}
+
 test.describe('app Glass OS no Android (VR Box + controle)', () => {
   test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A235M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36' });
+  test('Janelas recupera uma janela do PC encoberta usando R1 e R2', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await page.evaluate(() => {
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      const pos = { yaw: 0, pitch: 0, w: 0.6, dist: 1 };
+      for (let i = 0; i < 5; i++) {
+        glass.os.abrir('pcfonte', { ...pos, nome: 'Documento ' + i, fonte: 'window:' + i + ':0' });
+      }
+      window.oculta = glass.os.abrir('pcfonte', { ...pos, nome: 'Editor', fonte: 'window:42:0' });
+      window.sistema = glass.os.abrir('sistema', { ...pos, dist: 0.95 });
+    });
+    const apertar = async (nome) => {
+      await page.waitForFunction((s) => window.sistema.ui.botoes.some(b => b.rotulo === s), nome);
+      // Projetar o centro do botão na superfície cilíndrica e mirar com a cabeça.
+      await page.evaluate((s) => {
+        const j = window.sistema, b = j.ui.botoes.find(b => b.rotulo === s);
+        const r = j.v.dist / j.s, a = ((b.x + b.w / 2) / j.canvas.width - 0.5) * j.v.w / r;
+        const y = (0.5 - (b.y + b.h / 2) / j.canvas.height) * j.v.w * j.aspecto;
+        const v = j.grupo.localToWorld(j.grupo.position.clone().set(r * Math.sin(a), y, r * (1 - Math.cos(a))));
+        const yaw = Math.atan2(-v.x, -v.z) / 2, pitch = Math.asin(v.y / v.length()) / 2;
+        glass.scene3d.setHead({ x: Math.cos(yaw) * Math.sin(pitch), y: Math.sin(yaw) * Math.cos(pitch),
+          z: -Math.sin(yaw) * Math.sin(pitch), w: Math.cos(yaw) * Math.cos(pitch) });
+      }, nome);
+      await page.waitForFunction((s) => {
+        const h = glass.os.olharSobre;
+        if (h?.j?.appId !== 'sistema' || !h.uv) return false;
+        const x = h.uv.x * h.j.canvas.width, y = (1 - h.uv.y) * h.j.canvas.height;
+        return h.j.ui.botoes.some(b => b.rotulo === s && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+      }, nome);
+      await page.evaluate(() => ['aperta', 'solta'].forEach(botao => glassNativo.evento({ tipo: 'controle', botao })));
+    };
+    await apertar('Janelas');
+    const primeiraPagina = () => page.waitForFunction(() => window.sistema.ui.botoes.some(b => b.rotulo === 'Documento 0'));
+    await primeiraPagina();
+    await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'voltar' }));
+    await apertar('Janelas');
+    await primeiraPagina();
+    await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'rolar-1' }));
+    await apertar('Editor');
+    await page.evaluate(() => glass.scene3d.setHead({ x: 0, y: 0, z: 0, w: 1 }));
+    await page.waitForFunction(() => glass.os.olharSobre?.j === window.oculta);
+    expect(await page.evaluate(() => glass.os.janelas.length)).toBe(7);
+    expect(await page.evaluate(() => glass.os.podeVoltarApp)).toBe(false);
+    expect(erros).toEqual([]);
+  });
+  test('o direcional revela o fim de uma nota longa sem alterar o texto salvo', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    const texto = Array.from({ length: 15 }, (_, i) => `Linha ${i + 1}`).join('\n');
+    await page.evaluate((nota) => {
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      localStorage.setItem('glass.notas', JSON.stringify(nota));
+      const j = glass.os.abrir('notas', { yaw: 0, pitch: 0, w: 0.4, dist: 1 });
+      // Ler o que foi desenhado, inclusive quando a página muda sem trocar a janela.
+      const ctx = j.canvas.getContext('2d');
+      const limpar = ctx.clearRect.bind(ctx), escrever = ctx.fillText.bind(ctx);
+      window.desenhos = [];
+      ctx.clearRect = (...args) => { window.desenhos = []; limpar(...args); };
+      ctx.fillText = (s, ...args) => { window.desenhos.push(s); escrever(s, ...args); };
+    }, texto);
+    await page.waitForFunction(() => glass.os.olharSobre?.j?.appId === 'notas' && window.desenhos.includes('Linha 1'));
+    expect(await page.evaluate(() => window.desenhos)).not.toContain('Linha 15');
+    await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'rolar-1' }));
+    await expect.poll(() => page.evaluate(() => window.desenhos)).toContain('Linha 15');
+    expect(await page.evaluate(() => window.desenhos)).not.toContain('Linha 1');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('glass.notas')))).toBe(texto);
+    expect(erros).toEqual([]);
+  });
+  test('direcional percorre as páginas do painel PC sem abrir uma transmissão', async ({ page }) => {
+    const { pc, erros } = await abrirApp(page);
+    pc.janelas = Array.from({ length: 8 }, (_, i) => ({ id: `window:${40 + i}:0`, nome: `Janela ${i}` }));
+    pc.online = true;
+    await page.evaluate(([base, codigo]) => {
+      glassNativo.evento({ tipo: 'parear', base, codigo });
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      glass.os.abrir('pc', { yaw: 0, pitch: 0, w: 0.45, dist: 1 });
+    }, [PC, pc.codigo]);
+    await page.waitForFunction(() => glass.os.info.pc.janelas?.length === 8 && glass.os.olharSobre?.j?.appId === 'pc');
+    expect(await page.evaluate(() => {
+      let t = performance.now();
+      performance.now = () => t;
+      const mudar = (botao, intervalo = 400) => {
+        t += intervalo;
+        glassNativo.evento({ tipo: 'controle', botao });
+        return glass.os.janelas[0].est.pagina;
+      };
+      try {
+        // Segurar o direcional envia vários eventos para uma única troca de página.
+        return [mudar('rolar-1'), mudar('rolar-1', 50), mudar('rolar-1'), mudar('rolar-1'),
+          mudar('rolar+1'), mudar('rolar+1'), mudar('rolar+1')];
+      } finally { delete performance.now; }
+    })).toEqual([1, 1, 2, 2, 1, 0, 0]);
+    expect(await page.evaluate(() => glass.os.janelas.map((j) => j.appId))).toEqual(['pc']);
+    expect(erros).toEqual([]);
+  });
+  test('R2 reabre a janela fechada pelo × no mesmo lugar e tamanho, uma vez', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await expect.poll(() => page.evaluate(() => glass.os.info.headset)).toBe(true);
+    const antes = await page.evaluate(() => {
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      glass.os.abrir('calc', { yaw: 0.08, pitch: 0.05, w: 0.3, dist: 1 });
+      return glass.os.estado();
+    });
+    await page.waitForFunction(() => glass.os.janelas[0].grupo.scale.x > 0.999);
+    await mirarAlvo(page, 'fecharHit');
+    await page.evaluate(() => ['aperta', 'solta'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
+    expect(await page.evaluate(() => [glass.os.janelas.length, glass.os.podeReabrir])).toEqual([0, true]);
+    await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'voltar' }));
+    expect(await page.evaluate(() => glass.os.estado())).toEqual(antes);
+    expect(await page.evaluate(() => glass.os.podeReabrir)).toBe(false);
+    expect(erros).toEqual([]);
+  });
+  test('dock indica apps abertos e o direcional ajusta e salva a largura da janela local', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    const pontos = () => page.evaluate(() => glass.os.dock.children
+      .filter((m) => m.userData.app && m.visible).map((m) => m.userData.app).sort());
+    await expect.poll(pontos).toEqual(['relogio', 'sistema']);
+    await page.evaluate(() => {
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      glass.os.abrir('notas', { yaw: 0, pitch: 0, w: 0.2, dist: 1 });
+    });
+    await expect.poll(pontos).toEqual(['notas']);
+    await expect.poll(() => page.evaluate(() => glass.os.olharSobre?.j?.appId)).toBe('notas');
+    const botao = (botao) => page.evaluate((botao) => {
+      glassNativo.evento({ tipo: 'controle', botao });
+      return glass.os.janelas[0].alvo.w;
+    }, botao);
+    expect(await botao('zoom+1')).toBeCloseTo(0.23);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('glass.os'))?.janelas.find((j) => j.app === 'notas')?.w ?? 0)).toBeCloseTo(0.23);
+    expect(await botao('zoom-1')).toBeCloseTo(0.2);
+    await page.waitForFunction(() => Math.abs(glass.os.janelas[0].v.w - 0.2) < 0.001);
+    await mirarAlvo(page, 'barraHit');
+    const semSensor = await page.evaluate(() => {
+      const mensagens = [];
+      const mostrar = glass.os.aviso;
+      glass.os.aviso = (texto, ms) => { mensagens.push(texto); return mostrar(texto, ms); };
+      try {
+        glass.os.info.mira.sensorT = performance.now() - 1000;
+        for (const botao of ['aperta', 'solta']) glassNativo.evento({ tipo: 'controle', botao });
+        return { movendo: !!glass.os.movendo, mensagens };
+      } finally { glass.os.aviso = mostrar; }
+    });
+    expect(semSensor.movendo).toBe(false);
+    expect(semSensor.mensagens).toEqual([expect.stringMatching(/sem sensor de movimento/i)]);
+    expect(await page.evaluate(() => {
+      // setHead simula a orientação, mas o modo mover também exige uma leitura recente.
+      glass.os.info.mira.sensorT = performance.now();
+      for (const botao of ['aperta', 'solta']) glassNativo.evento({ tipo: 'controle', botao });
+      const movendo = glass.os.movendo?.app;
+      // Durante o movimento, outra janela sob a mira não deve receber o ajuste.
+      const outra = glass.os.abrir('calc', { yaw: 1, pitch: 0, w: 0.18, dist: 1 });
+      glass.os.tamanhoPasso(outra, 1);
+      const larguras = glass.os.janelas.map((j) => +j.alvo.w.toFixed(3));
+      glass.os.fechar(outra);
+      glassNativo.evento({ tipo: 'controle', botao: 'voltar' });
+      return [movendo, larguras, glass.os.janelas[0].alvo.w];
+    })).toEqual(['notas', [0.23, 0.18], expect.closeTo(0.2)]);
+    expect(await page.evaluate(() => glass.os.movendo)).toBeFalsy();
+    await page.evaluate(() => glass.os.fechar(glass.os.janelas[0]));
+    await expect.poll(pontos).toEqual([]);
+    expect(erros).toEqual([]);
+  });
+  for (const largura of [0.8, 0.25]) test(`ao mover para baixo, a barra da janela de ${largura} m continua ao alcance da mira`, async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await page.evaluate((w) => {
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      glass.os.abrir('notas', { yaw: 0, pitch: 0, w, dist: 1 });
+      glass.os.info.mira.sensorT = performance.now() + 10000;
+    }, largura);
+    await page.waitForFunction(() => glass.os.janelas[0].grupo.scale.x > 0.999);
+    await mirarAlvo(page, 'barraHit');
+    await page.evaluate(() => {
+      for (const botao of ['aperta', 'solta']) glassNativo.evento({ tipo: 'controle', botao });
+      const a = -89 * Math.PI / 360;
+      glass.scene3d.setHead({ x: Math.sin(a), y: 0, z: 0, w: Math.cos(a) });
+    });
+    await page.waitForFunction(() => {
+      const j = glass.os.janelas[0];
+      return j.alvo.pitch < -0.5 && Math.abs(j.v.pitch - j.alvo.pitch) < 0.001;
+    }, null, { timeout: 5000 });
+    const borda = () => page.evaluate(() => {
+      const m = glass.os.janelas[0].p.barraHit;
+      const v = m.localToWorld(m.position.clone().set(0, -0.5, 0));
+      return Math.atan2(v.y, -v.z) * 180 / Math.PI;
+    });
+    expect(await borda()).toBeGreaterThanOrEqual(-80.2);
+    if (largura === 0.25) {
+      await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'zoom+1' }));
+      expect(await page.evaluate(() => glass.os.janelas[0].alvo.w)).toBeGreaterThan(largura);
+      await page.waitForFunction(() => {
+        const j = glass.os.janelas[0];
+        return Math.abs(j.v.w - j.alvo.w) < 0.001 && Math.abs(j.v.pitch - j.alvo.pitch) < 0.001;
+      });
+      expect(await borda()).toBeGreaterThanOrEqual(-80.2);
+    }
+    await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'voltar' }));
+    expect(await page.evaluate(() => glass.os.janelas[0].alvo.pitch)).toBeCloseTo(0);
+    expect(await page.evaluate(() => glass.os.janelas[0].alvo.w)).toBeCloseTo(largura);
+    expect(erros).toEqual([]);
+  });
+  test('a mira e o desenho concordam quando só as duas janelas mais próximas empatam', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await expect.poll(() => page.evaluate(() => glass.os.info.headset)).toBe(true);
+    await page.evaluate(() => {
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      for (const [i, app] of ['relogio', 'notas', 'calc'].entries()) {
+        glass.os.abrir(app, { yaw: 0, pitch: 0, w: 0.3, dist: 0.84 + i * 0.0007 });
+      }
+    });
+    await page.waitForFunction(() => glass.os.janelas.every((j) => j.grupo.scale.x > 0.999));
+    await expect.poll(() => page.evaluate(() => {
+      const topo = [...glass.os.janelas].sort((a, b) => b.grupo.renderOrder - a.grupo.renderOrder)[0];
+      return [topo.appId, glass.os.olharSobre?.j?.appId];
+    })).toEqual(['notas', 'notas']);
+    expect(erros).toEqual([]);
+  });
+  test('na pilha de seis janelas, a mira acerta o app trazido à frente', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await expect.poll(() => page.evaluate(() => glass.os.info.headset)).toBe(true);
+    await page.evaluate(() => {
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      for (const app of ['relogio', 'calc', 'notas', 'mundos', 'pc', 'sistema']) glass.os.abrir(app);
+    });
+    const verificarTopo = async (app) => {
+      await page.waitForFunction(() => glass.os.janelas.length === 6 && glass.os.janelas.every((j) => Math.abs(j.v.dist - j.alvo.dist) < 0.0001));
+      await expect.poll(() => page.evaluate(() => {
+        const topo = [...glass.os.janelas].sort((a, b) => b.grupo.renderOrder - a.grupo.renderOrder)[0];
+        return [topo.appId, glass.os.olharSobre?.j?.appId];
+      })).toEqual([app, app]);
+    };
+    for (const app of ['sistema', 'relogio', 'pc', 'notas']) {
+      await page.evaluate((id) => glass.os.abrir(id), app);
+      await verificarTopo(app);
+    }
+    await page.evaluate(() => glass.os.salvarAgora());
+    await page.reload();
+    await page.waitForFunction(() => window.glass?.os.info.headset);
+    await verificarTopo('notas');
+    expect(erros).toEqual([]);
+  });
+  test('duplo R2 com janelas opostas traz uma à vista sem desfazer a disposição', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await expect.poll(() => page.evaluate(() => glass.os.info.headset)).toBe(true);
+    const [primeira, segunda] = await page.evaluate(() => {
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      glass.os.abrir('notas', { yaw: 0, pitch: 0, w: 0.3, dist: 1 });
+      glass.os.abrir('calc', { yaw: Math.PI, pitch: 0, w: 0.3, dist: 1 });
+      const centralizar = () => {
+        for (let i = 0; i < 2; i++) glassNativo.evento({ tipo: 'controle', botao: 'voltar' });
+        return glass.os.janelas.map(({ alvo }) => Math.atan2(Math.sin(alvo.yaw), Math.cos(alvo.yaw)));
+      };
+      return [centralizar(), centralizar()];
+    });
+    expect(Math.min(...primeira.map(Math.abs))).toBeLessThan(0.1);
+    expect(Math.cos(primeira[0] - primeira[1])).toBeCloseTo(-1, 5);
+    expect(Math.cos(segunda[0] - primeira[0])).toBeCloseTo(1, 5);
+    expect(erros).toEqual([]);
+  });
+  test('uma janela baixa atrás da cabeça não força o dock a ficar lá embaixo', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await expect.poll(() => page.evaluate(() => glass.os.info.headset)).toBe(true);
+    await page.evaluate(() => {
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      glass.os.abrir('notas', { yaw: 0, pitch: -0.35, w: 0.4, dist: 1 });
+      const a = -Math.PI / 9;
+      glass.scene3d.setHead({ x: Math.sin(a), y: 0, z: 0, w: Math.cos(a) });
+    });
+    const altura = () => page.evaluate(() => glass.os.dock.rotation.x * 180 / Math.PI);
+    await expect.poll(altura).toBeLessThan(-32);
+    await page.evaluate(() => {
+      const a = -Math.PI / 9;
+      glass.scene3d.setHead({ x: 0, y: Math.cos(a), z: -Math.sin(a), w: 0 });
+    });
+    await expect.poll(() => page.evaluate(() => glass.os.dock.position.z)).toBeGreaterThan(0.4);
+    await expect.poll(altura).toBeGreaterThan(-24);
+    expect(erros).toEqual([]);
+  });
+  test('o dock continua acessível com uma janela grande na altura mínima da bandeja', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await page.evaluate(() => {
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      const pitch = -40 * Math.PI / 180;
+      glass.os.abrir('notas', { yaw: 0, pitch, w: 0.8, dist: 1 });
+      glass.scene3d.setHead({ x: Math.sin(pitch / 2), y: 0, z: 0, w: Math.cos(pitch / 2) });
+    });
+    await page.waitForFunction(() => glass.os.dock.rotation.x < -0.69, null, { timeout: 5000 });
+    await mirarAlvo(page, 'pc');
+    await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'voltar' }));
+    await expect.poll(() => page.evaluate(() => [glass.os.dock.visible, glass.os.olharSobre?.j?.appId])).toEqual([false, 'notas']);
+    await page.evaluate(() => glass.scene3d.setHead({ x: 0, y: 0, z: 0, w: 1 }));
+    await page.waitForFunction(() => !glass.os.olharSobre);
+    await mirarAlvo(page, 'pc');
+    await page.evaluate(() => ['aperta', 'solta'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
+    await expect.poll(() => page.evaluate(() => glass.os.janelas.map((j) => j.appId))).toContain('pc');
+    expect(erros).toEqual([]);
+  });
+  test('R1 entre os ícones orienta a mirar um app sem abrir nada', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await page.evaluate(() => {
+      for (const j of [...glass.os.janelas]) glass.os.fechar(j);
+      const a = -Math.PI / 9;
+      glass.scene3d.setHead({ x: Math.sin(a), y: 0, z: 0, w: Math.cos(a) });
+    });
+    await page.waitForFunction(() => glass.os.dock.visible && Math.abs(glass.os.dock.rotation.x + 22 * Math.PI / 180) < 0.001);
+    await page.evaluate(() => {
+      const dock = glass.os.dock;
+      const [a, b] = dock.children.filter((m) => ['calc', 'notas'].includes(m.userData.item));
+      const v = dock.localToWorld(a.position.clone().lerp(b.position, 0.5));
+      const yaw = Math.atan2(-v.x, -v.z) / 2, pitch = Math.asin(v.y / v.length()) / 2;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cx = Math.cos(pitch), sx = Math.sin(pitch);
+      glass.scene3d.setHead({ x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx });
+    });
+    await page.waitForFunction(() => glass.os.miraNaBandeja && !glass.os.olharSobre, null, { timeout: 5000 });
+    expect(await page.evaluate(() => {
+      const original = glass.os.aviso;
+      let texto;
+      glass.os.aviso = (s) => { texto = s; };
+      try {
+        for (const botao of ['aperta', 'solta']) glassNativo.evento({ tipo: 'controle', botao });
+        return [texto, glass.os.janelas.length];
+      } finally { glass.os.aviso = original; }
+    })).toEqual([expect.stringMatching(/mire um ícone/i), 0]);
+    expect(erros).toEqual([]);
+  });
+  test('no cinema, as dicas explicam o tamanho fixo e como voltar às janelas', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await expect.poll(() => page.evaluate(() => glass.os.info.headset)).toBe(true);
+    await page.evaluate(() => {
+      window.dicasCinema = [];
+      const mostrar = glass.os.aviso;
+      glass.os.aviso = (texto, ms) => { window.dicasCinema.push(texto); return mostrar(texto, ms); };
+      glass.os.alternarCinema(glass.os.janelas[0]);
+    });
+    await page.waitForFunction(() => glass.os.cinema && glass.os.olharSobre?.parte === 'conteudo');
+    await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'zoom+1' }));
+    expect(await page.evaluate(() => window.dicasCinema.at(-1))).toMatch(/tamanho.*fixo/i);
+    await page.evaluate(() => {
+      const a = -40 * Math.PI / 180;
+      glass.scene3d.setHead({ x: Math.sin(a), y: 0, z: 0, w: Math.cos(a) });
+    });
+    await page.waitForFunction(() => !glass.os.olharSobre && !glass.os.dock.visible);
+    await page.evaluate(() => {
+      for (const botao of ['aperta', 'solta']) glassNativo.evento({ tipo: 'controle', botao });
+    });
+    expect(await page.evaluate(() => window.dicasCinema.at(-1))).toMatch(/R2.*volta/i);
+    await page.evaluate(() => glassNativo.evento({ tipo: 'controle', botao: 'voltar' }));
+    expect(await page.evaluate(() => glass.os.cinema)).toBe(false);
+    expect(erros).toEqual([]);
+  });
+  test('olhando abaixo do dock, a ajuda do R1 fica perto da mira e aparece só duas vezes', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await expect.poll(() => page.evaluate(() => glass.os.info.headset)).toBe(true);
+    await page.evaluate(() => {
+      const a = -40 * Math.PI / 180;
+      glass.scene3d.setHead({ x: Math.sin(a), y: 0, z: 0, w: Math.cos(a) });
+    });
+    await page.waitForFunction(() => glass.os.dock.visible && !glass.os.olharSobre);
+    expect(await page.evaluate(() => {
+      const mensagens = [];
+      const mostrar = glass.os.aviso;
+      glass.os.aviso = (texto, ms) => { mensagens.push(texto); return mostrar(texto, ms); };
+      try {
+        for (let i = 0; i < 3; i++) {
+          for (const botao of ['aperta', 'solta']) glassNativo.evento({ tipo: 'controle', botao });
+        }
+      } finally { glass.os.aviso = mostrar; }
+      return mensagens.filter((s) => s.includes('Nada na mira')).length;
+    })).toBe(2);
+    await expect.poll(() => page.evaluate(() => {
+      const aviso = glass.os.raiz.getObjectByName('aviso');
+      const a = -80 * Math.PI / 180;
+      const olhar = aviso.position.clone().set(0, Math.sin(a), -Math.cos(a));
+      return aviso.visible ? aviso.position.angleTo(olhar) * 180 / Math.PI : 180;
+    })).toBeLessThan(12);
+    expect(erros).toEqual([]);
+  });
+  test('o foco do dock acompanha a mira sem abrir apps nem deixar o item anterior ampliado', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await expect.poll(() => page.evaluate(() => glass.os.info.headset)).toBe(true);
+    const janelas = () => page.evaluate(() => glass.os.janelas.map((j) => j.appId));
+    const iniciais = await janelas();
+    await page.evaluate(() => {
+      window.dicasDock = [];
+      const mostrar = glass.os.aviso;
+      glass.os.aviso = (texto, ms) => { window.dicasDock.push(texto); return mostrar(texto, ms); };
+    });
+    const ampliados = () => page.evaluate(() => glass.os.dock.children
+      .filter((m) => m.userData.item && m.visible && m.userData.s > 1.1)
+      .map((m) => m.userData.item));
+    const foco = (item) => page.evaluate((id) => glass.os.dock.children
+      .filter((m) => m.visible && m.userData.parte === 'dock')
+      .every((m) => !id || m.userData.item === id ? m.material.opacity > 0.95 : m.material.opacity < 0.55), item);
+    for (const item of ['#realidade', '#frente', '#mira']) {
+      await mirarAlvo(page, item);
+      await expect.poll(ampliados).toEqual([item]);
+      await expect.poll(() => foco(item)).toBe(true);
+      const acao = { '#realidade': /voltar ao mundo/i, '#frente': /janelas para a frente/i, '#mira': /pausar a mira/i };
+      await expect.poll(() => page.evaluate(() => window.dicasDock.at(-1) ?? '')).toMatch(acao[item]);
+    }
+    await page.evaluate(() => glass.scene3d.setHead({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }));
+    await expect.poll(ampliados).toEqual([]);
+    await expect.poll(() => foco(null)).toBe(true);
+    expect(await janelas()).toEqual(iniciais);
+    expect(erros).toEqual([]);
+  });
+  test('sair e entrar no headset interrompe o duplo R2', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await expect(page.locator('body')).toHaveClass(/stereo/);
+    expect(await page.evaluate(() => {
+      const original = glass.os.trazerFrente;
+      let n = 0;
+      const voltar = () => glassNativo.evento({ tipo: 'controle', botao: 'voltar' });
+      performance.now = () => 2000;
+      try {
+        voltar();
+        document.querySelector('#stereo-bar [data-act="stereo"]').click();
+        const saiu = !glass.state.stereo;
+        document.querySelector('#dock [data-act="stereo"]').click();
+        glass.os.trazerFrente = () => { n++; };
+        voltar();
+        const primeiro = n;
+        voltar();
+        return [saiu, glass.state.stereo, primeiro, n];
+      } finally {
+        glass.os.trazerFrente = original;
+        delete performance.now;
+      }
+    })).toEqual([true, true, 0, 1]);
+    expect(erros).toEqual([]);
+  });
+  test('sem vídeo do PC, o headset desenha localmente desde o primeiro quadro', async ({ page }) => {
+    const { erros } = await abrirApp(page);
+    await expect(page.locator('body')).toHaveClass(/stereo/);
+    expect(await page.evaluate(async () => {
+      const relogio = Object.getOwnPropertyDescriptor(performance, 'now');
+      Object.defineProperty(performance, 'now', { configurable: true, value: () => 100 });
+      try {
+        await new Promise(requestAnimationFrame);
+        return document.querySelector('#remoto').classList.contains('vivo');
+      } finally {
+        if (relogio) Object.defineProperty(performance, 'now', relogio);
+        else delete performance.now;
+      }
+    })).toBe(false);
+    expect(erros).toEqual([]);
+  });
   test('o headset é o padrão: abre direto nele, com o perfil do VR Box, sem a tela inicial; Sair volta à tela única', async ({ page }) => {
     const { ponte, erros } = await abrirApp(page);
     await expect(page.locator('body')).toHaveClass(/stereo/);
@@ -570,28 +1047,46 @@ test.describe('app Glass OS no Android (VR Box + controle)', () => {
     await expect.poll(() => page.evaluate(() => [glass.state.perfil, glass.state.stereo, glass.os.info.headset])).toEqual(['vr-direto', true, true]);
     expect(ponte.msgs).toContain('paisagem'); // trava na horizontal (o nativo usa isso para saber que está no headset)
     // dock: o item Realidade alterna câmera ⇄ mundo com um toque do controle (mira da cabeça sobre ele)
+    await mirarAlvo(page, '#realidade');
+    // Minimizar entre apertar e soltar não deve ativar o item sob a mira.
     await page.evaluate(() => {
-      const G = Math.PI / 180, v = glass.os.dock.children.find((x) => x.userData.item === '#realidade').getWorldPosition(glass.os.dock.position.clone());
-      const yaw = Math.atan2(-v.x, -v.z), pitch = Math.asin(v.y / v.length()), sy = Math.sin(yaw / 2), cy = Math.cos(yaw / 2), sx = Math.sin(pitch / 2), cx = Math.cos(pitch / 2);
-      glass.scene3d.setHead({ x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx }); // olha para ele
-      return G;
+      window.simularPausa = () => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        try { document.dispatchEvent(new Event('visibilitychange')); }
+        finally { delete document.hidden; }
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      glassNativo.evento({ tipo: 'controle', botao: 'aperta' });
+      window.simularPausa();
+      glassNativo.evento({ tipo: 'controle', botao: 'solta' });
     });
-    await expect.poll(() => page.evaluate(() => glass.os.olharSobre?.item)).toBe('#realidade');
+    expect(await page.evaluate(() => glass.state.mundo)).toBeFalsy();
     await page.evaluate(() => ['aperta', 'solta'].forEach((botao) => glassNativo.evento({ tipo: 'controle', botao })));
     await expect.poll(() => page.evaluate(() => glass.state.mundo)).toBeTruthy(); // começou na Realidade: foi para um mundo
-    // R2 sem nada para desfazer: um toque só avisa; dois seguidos centralizam (um a mais não reorganiza tudo)
+    // R2 sem nada para desfazer: um toque só avisa; dois seguidos (menos de 700 ms, nada entre eles) centralizam
+    await page.evaluate(() => glass.scene3d.setHead({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 })); // olha o céu: o R1 abaixo não clica em nada
+    await expect.poll(() => page.evaluate(() => glass.os.olharSobre)).toBeNull();
     expect(await page.evaluate(() => {
-      let n = 0;
-      const f = glass.os.trazerFrente;
+      let n = 0, t = 100; // relógio simulado, começando como app recém-aberto (abaixo do prazo)
+      const f = glass.os.trazerFrente, contagens = [];
+      const botoes = (...bs) => bs.forEach((botao) => glassNativo.evento({ tipo: 'controle', botao }));
+      const R2 = () => botoes('voltar');
       glass.os.trazerFrente = (...a) => { n++; return f(...a); };
-      glass.os.alternarMenu();
-      glassNativo.evento({ tipo: 'controle', botao: 'voltar' }); // fecha o menu
-      glassNativo.evento({ tipo: 'controle', botao: 'voltar' }); // logo depois: o toque que desfez não conta para o duplo
-      const desfez = n;
-      glassNativo.evento({ tipo: 'controle', botao: 'voltar' }); // segundo seguido sem nada por cima: centraliza
-      glass.os.trazerFrente = f;
-      return [desfez, n];
-    })).toEqual([0, 1]);
+      performance.now = () => t; // propriedade própria por cima de Performance.prototype.now; o finally a apaga
+      try {
+        R2(); contagens.push(n); // 1º R2 do app só avisa: não vira duplo contra um "toque" no instante 0
+        t += 50; glass.os.alternarMenu(); R2(); // fecha o menu
+        t += 50; R2(); contagens.push(n); // logo depois: o toque que desfez não conta para o duplo
+        t += 699; R2(); contagens.push(n); // 699 ms depois, sem nada por cima: centraliza
+        t += 100; R2(); t += 700; R2(); contagens.push(n); // 700 ms já é tarde: só avisa (e vira o novo 1º)
+        t += 50; botoes('aperta', 'solta'); t += 50; R2(); contagens.push(n); // R1 entre os dois desarma o 1º
+        t += 50; botoes('rolar+1'); t += 50; R2(); contagens.push(n); // direcional também
+        t += 50; botoes('zoom-1'); t += 50; R2(); contagens.push(n);
+        t += 100; R2(); contagens.push(n); // e dois R2 seguidos voltam a centralizar
+        t += 50; R2(); window.simularPausa(); t += 50; R2(); contagens.push(n);
+      } finally { delete performance.now; glass.os.trazerFrente = f; }
+      return [...contagens, Object.hasOwn(performance, 'now')];
+    })).toEqual([0, 0, 1, 1, 1, 1, 1, 2, 2, false]);
     await page.click('#stereo-bar [data-act="stereo"]');
     await expect(page.locator('body')).not.toHaveClass(/stereo/);
     expect(erros).toEqual([]);

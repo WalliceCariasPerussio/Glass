@@ -29,13 +29,14 @@ export const ICONES = {
   ok: 'M5 12.5l4.5 4.5L19 7.5',
   fixa: 'M9 3.5h6 M10 3.5v5.5l-3 4h10l-3-4V3.5 M12 13v7.5', // percevejo: parada no lugar
   seguir: 'M4 8.5V4h4.5 M20 8.5V4h-4.5 M4 15.5V20h4.5 M20 15.5V20h-4.5 M12.5 12.5h5v4h-5Z', // janela no canto da vista
+  alvo: 'M12 4a8 8 0 1 0 8 8 M12 8a4 4 0 1 0 4 4 M12 12l7-7 M16 5h3v3', // alvo com o dardo cravado no centro
 };
 
 // cores das bolinhas dos apps (gradiente de cima para baixo): tons sóbrios, um por app
 export const CORES = {
   relogio: ['#f6a35f', '#d9652f'], calc: ['#8a93a3', '#525a69'], notas: ['#f5cf55', '#d99b2b'],
   mundos: ['#5cc8a8', '#2a8a7e'], pc: ['#6aa6ff', '#3566d6'], sistema: ['#a2aabb', '#646d82'],
-  diagnostico: ['#ff8193', '#d8475d'], '#mira': ['#7fd4ff', '#3d8fd1'], '#confirmar': ['#6fe39a', '#2c9e62'],
+  diagnostico: ['#ff8193', '#d8475d'], tiro: ['#b28dff', '#7a4fd6'], '#mira': ['#7fd4ff', '#3d8fd1'], '#confirmar': ['#6fe39a', '#2c9e62'],
 };
 
 export const iconeSVG = (id, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONES[id] ?? ''}"/></svg>`;
