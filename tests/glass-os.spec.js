@@ -56,6 +56,26 @@ async function abrirApp(page, { camera = false } = {}) {
 }
 // sem câmera: o início é tirado e os sensores ligados como no "Começar" (toque é o ponteiro alternativo)
 const semCamera = (page) => page.evaluate(() => { document.querySelector('#start').hidden = true; glass.ligarSensores(); });
+
+// Realidade no VR Box: o quadro da câmera traseira a 10 m tem a largura do campo da câmera do aparelho
+async function realidadeNoVrBox(page, largura) {
+  const { erros } = await abrirApp(page);
+  await semCamera(page);
+  await page.evaluate(() => { // câmera falsa: um canvas no lugar da traseira; escolher a Realidade no visor liga a câmera
+    const c = Object.assign(document.createElement('canvas'), { width: 64, height: 36 });
+    c.getContext('2d').fillRect(0, 0, 64, 36);
+    navigator.mediaDevices.getUserMedia = async () => c.captureStream(10);
+    glass.setPerfil('vr-direto');
+    if (glass.state.stereo) glass.actions.stereo(); // o app Android já abre no headset, antes da câmera falsa
+    glass.actions.stereo();
+  });
+  await expect.poll(() => page.evaluate(() => glass.scene3d.realidade.visible)).toBe(true);
+  await page.waitForTimeout(300); // alguns quadros com o vídeo como textura
+  expect(await page.evaluate(() => glass.scene3d.realidade.scale.x)).toBeCloseTo(largura, 0);
+  await page.evaluate(() => glass.actions.stereo());
+  await expect.poll(() => page.evaluate(() => glass.scene3d.realidade.visible)).toBe(false);
+  expect(erros).toEqual([]);
+}
 const estado = (page) => page.evaluate(() => glass.os.estado());
 const sensor = (page, alpha) => page.evaluate((a) => dispatchEvent(Object.assign(new Event('deviceorientation'), { alpha: a, beta: 90, gamma: 0 })), alpha);
 const yawCabeca = (page) => page.evaluate(() => (glass.os.yawCabeca * 180) / Math.PI);
@@ -473,23 +493,8 @@ test.describe('app Glass OS (motor do Expo, simulado)', () => {
     expect(erros).toEqual([]);
   });
 
-  test('Realidade no VR Box: a câmera traseira aparece dentro dos olhos e some fora do headset', async ({ page }) => {
-    const { erros } = await abrirApp(page);
-    await semCamera(page);
-    await page.evaluate(() => { // câmera falsa: um canvas no lugar da traseira; escolher a Realidade no visor liga a câmera
-      const c = Object.assign(document.createElement('canvas'), { width: 64, height: 36 });
-      c.getContext('2d').fillRect(0, 0, 64, 36);
-      navigator.mediaDevices.getUserMedia = async () => c.captureStream(10);
-      glass.setPerfil('vr-direto');
-      glass.actions.stereo();
-    });
-    await expect.poll(() => page.evaluate(() => glass.scene3d.realidade.visible)).toBe(true);
-    await page.waitForTimeout(300); // alguns quadros com o vídeo como textura
-    expect(await page.evaluate(() => glass.scene3d.realidade.scale.x)).toBeCloseTo(25.8, 0); // a 10 m, 104,5° (ultra-angular do A23)
-    await page.evaluate(() => glass.actions.stereo());
-    await expect.poll(() => page.evaluate(() => glass.scene3d.realidade.visible)).toBe(false);
-    expect(erros).toEqual([]);
-  });
+  // a 10 m, com o campo da câmera traseira do iPhone (principal, 68°): nem ampliada nem pequena
+  test('Realidade no VR Box: a câmera traseira aparece dentro dos olhos e some fora do headset', ({ page }) => realidadeNoVrBox(page, 13.5));
 
   test('mãos no aparelho (🩺 Mãos): Hz, inferência p50/p95, quadros pulados, perdas e comparação A/B, sem imagens', async ({ page }) => {
     await page.addInitScript(() => { // espião: nenhuma imagem da câmera pode ser lida por canvas
@@ -595,6 +600,11 @@ async function mirarAlvo(page, item) {
 
 test.describe('app Glass OS no Android (VR Box + controle)', () => {
   test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A235M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36' });
+  // o Chrome do A23 abre a ultra-angular (104,5°)
+  test('Realidade no VR Box do Android: quadro do tamanho da ultra-angular', async ({ page, browserName, isMobile }) => {
+    test.skip(browserName !== 'chromium' || isMobile, 'motor e ponte são os mesmos em todos os projetos: roda no desktop');
+    await realidadeNoVrBox(page, 25.8);
+  });
   test('Janelas recupera uma janela do PC encoberta usando R1 e R2', async ({ page }) => {
     const { erros } = await abrirApp(page);
     await page.evaluate(() => {

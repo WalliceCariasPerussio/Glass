@@ -22,6 +22,12 @@ export const PERFIS = {
 // então a resolução física identifica o aparelho (no PC o celular manda a dele junto do estado).
 // shortcut: só celulares já medidos (Galaxy A23: xDpi 403 pelo adb); outro aparelho cai nos 460, conferir na régua do 🩺.
 const PPI = [[1080, 2408, 403], [1179, 2556, 460]];
+
+// Campo no lado maior do vídeo da câmera que getUserMedia abre para facingMode 'environment' (nenhuma API web o dá).
+// O Chrome do Galaxy A23 abre a ultra-angular (dumpsys media.camera: lente 1,3 mm, sensor 3,36 mm → 104,5°); o WebKit do
+// iPhone abre a principal desde o iOS 16.4 (~67° na de 26 mm, ~72° na de 24 mm do 15 Pro).
+// shortcut: todo Android = A23 e o resto 68°; outro Android medir (dumpsys) e pôr por aparelho, como os ppi
+export const CAMPO_CAMERA = /Android/i.test(globalThis.navigator?.userAgent ?? '') ? 2 * Math.atan(3.3576 / 2 / 1.3) : (68 * Math.PI) / 180;
 export const ppiDaTela = (w, h) => {
   const [a, b] = [w, h].sort((x, y) => x - y);
   // px CSS inteiros × dpr quebrado (A23: 857 × 2,8125 = 2410) erram uns px

@@ -11,7 +11,7 @@ import { createOS, OS } from './os.js';
 import { regiaoVisivel } from './acompanhar.js';
 import { manipulate } from './manip.js';
 import { headsetLayout, fatorDistorcao } from './headset.js';
-import { perfil as perfilDe } from './perfis.js'; // HoloKit (CAD) ou visor VR direto
+import { perfil as perfilDe, CAMPO_CAMERA } from './perfis.js'; // HoloKit (CAD) ou visor VR direto
 
 // posição dos blocos do número do quadro (px CSS a partir do canto superior esquerdo); main.js lê no celular
 export const SEQ = { x: 4, y: 4, lado: 8 };
@@ -63,10 +63,8 @@ export function createScene(canvas, { remoto = false, aoAcao } = {}) {
 
   // Realidade no visor fechado (VR Box): a câmera traseira num quadro preso à cabeça, longe, atrás das janelas. Uma
   // câmera só e 3DoF: os dois olhos veem a mesma imagem, sem profundidade.
-  // Campo horizontal da câmera que o Chrome abre para facingMode 'environment': no A23 é a ultra-angular (dumpsys
-  // media.camera: lente 1,3 mm, sensor 3,36 mm → 104,5°; a principal teria 66°). Com o campo certo nada fica pequeno.
-  // shortcut: valor só do A23; noutro celular medir (dumpsys) e pôr por aparelho, como o ppi em perfis.js
-  const REAL = { dist: 10, hfov: 2 * Math.atan(3.3576 / 2 / 1.3) };
+  // Com o campo da câmera do aparelho (A23 104,5°, iPhone ~68°) nada fica pequeno nem ampliado.
+  const REAL = { dist: 10, hfov: CAMPO_CAMERA };
   const realidade = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ toneMapped: false, depthWrite: false }));
   realidade.renderOrder = -1;
   realidade.visible = false;

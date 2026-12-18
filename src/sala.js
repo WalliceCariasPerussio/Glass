@@ -6,12 +6,13 @@
 // Puro (testado em tests/sala.test.js). Coordenadas da câmera = da cabeça (three.js: x direita, y cima, −z frente).
 // Referencial S: o dos sensores (contínuo durante a sessão). W (cena) = giro em Y de yawRef (recentralizar) × S.
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three';
+import { CAMPO_CAMERA } from './perfis.js';
 
 const G = MathUtils.degToRad;
 export const SALA = {
   ID: 100,               // ID do marcador da folha (ARUCO_MIP_36h12); os controles usam 0–9
   LADO_MM: 140,          // lado do quadrado preto na folha A4 (margem branca de 2 módulos dos lados)
-  FOCAL: 0.5 / Math.tan(G(34)), // focal em frações do lado maior do vídeo (~68° no lado maior); "Calibrar a 1 m" mede
+  FOCAL: 0.5 / Math.tan(CAMPO_CAMERA / 2), // focal em frações do lado maior do vídeo; "Calibrar a 1 m" mede
   AQUECER: 3,            // quadros seguidos com o marcador para confiar (sessão em que o rumo já é conhecido)
   AQUECER_RUMO: 8,       // numa sessão nova: mais quadros, para a mediana do rumo do marcador
   PERDER_MS: 800,        // sem ver por isto: folha fora de vista
